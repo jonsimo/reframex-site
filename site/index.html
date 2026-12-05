@@ -64,21 +64,23 @@
          /* a soft edge at the rule (Jon 02:17), ~20 px; it ends before the letters, so the logo at rest is untouched */
          -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 4.5%); mask-image:linear-gradient(90deg,transparent 0,#000 4.5%)}
   .words img{position:absolute; top:0; left:-26.904%; width:126.904%; height:auto; display:block}
-  /* THE LOGO'S ENTRANCE (Jon 02:11), once on load, before the key box:
-     1. the rule irises open from its centre (0-0.5 s);
-     2. REFRAMEX slides out of the rule to the right and the sphere slides out of it to the left, both fading up,
-        each masked at the rule (0.45-1.25 s);
-     3. SIMO PLUGINS flickers in (1.25-1.75 s). */
+  /* THE ENTRANCE (Jon 02:48: "just play with flicker, slide, reveal"), once on load:
+     0.10 s  REFRAME flickers in            0.60 s  the X flickers in, quicker
+     0.85 s  the rule irises open from its middle
+     1.20 s  the sphere slides out of the rule to the left (soft edge at the rule)
+     1.90 s  SIMO PLUGINS flickers in
+     2.00 s  the grid's lines appear one after another from the horizon to the front (the background script)
+     2.85 s  the key box: revealed from its middle, contents and corners flicker on (500 ms after the logo is done) */
   html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img,html.intro-wait .sph{opacity:0}
-  .logo.intro .rule{animation:ruleOpen .5s cubic-bezier(.22,1,.36,1) both}
-  .logo.intro .w-rx{animation:slideR .8s cubic-bezier(.22,1,.36,1) .45s both}
-  .logo.intro .sph{animation:slideL .8s cubic-bezier(.22,1,.36,1) .45s both}
-  .logo.intro .w-simo{animation:simoFlicker .5s step-end 1.25s both}
+  .logo.intro .w-reframe{animation:flickIn .45s step-end .1s both}
+  .logo.intro .w-x{animation:flickFast .2s step-end .6s both}
+  .logo.intro .rule{animation:ruleOpen .45s cubic-bezier(.16,1,.3,1) .85s both}
+  .logo.intro .sph{animation:slideL .7s cubic-bezier(.16,1,.3,1) 1.2s both}
+  .logo.intro .w-simo{animation:flickIn .45s step-end 1.9s both}
   @keyframes ruleOpen{from{transform:scaleY(0)} to{transform:scaleY(1)}}
-  /* they start part-way out, coming through the soft edge rather than from fully behind the rule (Jon 02:17) */
-  @keyframes slideR{from{transform:translateX(-12%); opacity:0} to{transform:none; opacity:1}}
   @keyframes slideL{from{transform:translateX(60%); opacity:0} to{transform:none; opacity:1}}
-  @keyframes simoFlicker{0%{opacity:0} 10%{opacity:.8} 18%{opacity:.1} 30%{opacity:1} 42%{opacity:.25} 54%{opacity:.9} 66%{opacity:.4} 78%{opacity:1} 100%{opacity:1}}
+  @keyframes flickIn{0%{opacity:0} 10%{opacity:.85} 20%{opacity:.1} 34%{opacity:1} 46%{opacity:.25} 60%{opacity:.95} 72%{opacity:.5} 84%{opacity:1} 100%{opacity:1}}
+  @keyframes flickFast{0%{opacity:0} 20%{opacity:1} 40%{opacity:.2} 60%{opacity:1} 100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .logo.intro .rule,.logo.intro .words img,.logo.intro .sph{animation:none} }
   /* THE SPHERE: the master SVG (graphics/ReframeX-Sphere-Perfect.svg) placed exactly where the lockup PNG had it.
      Grab it and it becomes a real 3D sphere (WebGL): the rim is the sphere's outline, the band is a torus fitted to
@@ -114,39 +116,13 @@
   .frame:hover .ret.br,.frame:focus-within .ret.br{transform:translate(-8px,-8px)}
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
-  /* THE KEY BOX'S ENTRANCE (Jon 01:18; 02:20 "more computer digital retro", and 500 ms after the logo finishes):
-     a CRT switching on, all in hard steps, no smooth easing.
-     1. an amber scanline flashes across the middle of the box, stepping out from the centre (0-0.2 s);
-     2. the box steps open from that line to full height (0.2-0.5 s); the line blinks out;
-     3. the contents flicker on (0.5-0.8 s);
-     4. the four corners jump out from the centre in 4 steps and land wide, blink hard, step in to their place
-        and flash (0-1.3 s).
-     Starts at 2.25 s: the logo is done at 1.75 s. --cx / --cy are set by the script. Reduced motion: none of it. */
-  html.intro-wait .box{clip-path:inset(50% 50% 50% 50%)} html.intro-wait .ret{opacity:0}
-  .box::after{content:""; position:absolute; left:0; right:0; top:calc(50% - 1px); height:2px; background:var(--amb);
-              opacity:0; pointer-events:none}
-  .frame.intro .box{animation:crtOpen .5s linear 2.25s backwards}
-  .frame.intro .box::after{animation:crtLine .55s step-end 2.25s both}
-  .frame.intro .box>form,.frame.intro .box>.foot,.frame.intro .box>.deskonly{animation:bootFlicker .3s step-end 2.75s backwards}
-  .frame.intro .ret{animation:retDigital 1.3s linear 2.25s both}
-  .frame.intro .ret.tl{--sx:1;  --sy:1}  .frame.intro .ret.tr{--sx:-1; --sy:1}
-  .frame.intro .ret.bl{--sx:1;  --sy:-1} .frame.intro .ret.br{--sx:-1; --sy:-1}
-  @keyframes crtOpen{
-    0%  {clip-path:inset(calc(50% - 1px) 50% calc(50% - 1px) 50%); animation-timing-function:steps(6,end)}
-    40% {clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0);   animation-timing-function:steps(6,end)}
-    100%{clip-path:inset(0 0 0 0)}}
-  @keyframes crtLine{0%{opacity:0} 2%{opacity:1} 40%{opacity:1} 55%{opacity:0} 65%{opacity:.8} 75%{opacity:0} 100%{opacity:0}}
-  @keyframes bootFlicker{0%{opacity:0} 20%{opacity:1} 40%{opacity:.2} 60%{opacity:1} 75%{opacity:.4} 90%{opacity:1} 100%{opacity:1}}
-  @keyframes retDigital{
-    0%  {opacity:0; transform:translate(calc(var(--sx)*var(--cx)),calc(var(--sy)*var(--cy))); animation-timing-function:steps(4,end)}
-    3%  {opacity:1}
-    30% {opacity:1; transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))); animation-timing-function:step-end}
-    36% {opacity:0} 42% {opacity:1} 48% {opacity:0} 54% {opacity:1}
-    58% {opacity:1; transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))); animation-timing-function:steps(3,end)}
-    78% {transform:translate(0,0); border-color:var(--amb); animation-timing-function:step-end}
-    82% {border-color:#fff1cf} 90% {border-color:var(--amb)} 94% {border-color:#fff1cf}
-    100%{opacity:1; transform:translate(0,0); border-color:var(--amb)}}
-  @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .box::after,.frame.intro .box>*,.frame.intro .ret{animation:none} }
+  /* the key box (see THE ENTRANCE above): revealed from its middle outwards, then its contents and corners flicker on */
+  html.intro-wait .box{clip-path:inset(0 50% 0 50%)} html.intro-wait .ret{opacity:0}
+  .frame.intro .box{animation:boxReveal .6s cubic-bezier(.16,1,.3,1) 2.85s backwards}
+  .frame.intro .box>form,.frame.intro .box>.foot,.frame.intro .box>.deskonly{animation:flickIn .4s step-end 3.25s backwards}
+  .frame.intro .ret{animation:flickIn .45s step-end 3.1s both}
+  @keyframes boxReveal{from{clip-path:inset(0 50% 0 50%)} to{clip-path:inset(0 0 0 0)}}
+  @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .box>*,.frame.intro .ret{animation:none} }
   form,.done{display:flex; align-items:center; gap:14px}
   .lab{flex:0 0 110px; font-size:14px; color:var(--cap)}
   input{flex:1 1 auto; min-width:0; height:38px; background:#040404; border:1px solid #333; border-radius:5px;
@@ -190,7 +166,7 @@
 <a class="home" href="https://jonsimo.com/">&larr; jonsimo.com</a>
 <main class="stack">
   <h1 class="logo">
-    <span class="words"><img class="w-rx" src="reframex-logo-reframex.png" alt="ReframeX by Simo Plugins" width="1240" height="214"><img class="w-simo" src="reframex-logo-simo.png" alt="" width="1240" height="214"></span>
+    <span class="words"><img class="w-reframe" src="reframex-logo-reframe.png" alt="ReframeX by Simo Plugins" width="1240" height="214"><img class="w-x" src="reframex-logo-x.png" alt="" width="1240" height="214"><img class="w-simo" src="reframex-logo-simo.png" alt="" width="1240" height="214"></span>
     <span class="rule" aria-hidden="true"></span>
     <span class="sphwrap"><span class="sph" id="sph" aria-hidden="true">
       <svg viewBox="-164.5 -164.5 329 329"><path fill="#FFA60C" fill-rule="evenodd" d="M 158 0 A 158 158 0 1 0 -158 0 A 158 158 0 1 0 158 0 Z M -131.7293 -33.1516 A 136.5 126.5 0 0 1 131.7293 -33.1516 A 154 64 0 0 0 -131.7293 -33.1516 Z M 132 0 A 132 37.5 0 1 1 -132 0 A 132 37.5 0 1 1 132 0 Z M 131.7293 33.1516 A 136.5 126.5 0 0 1 -131.7293 33.1516 A 154 64 0 0 0 131.7293 33.1516 Z"/></svg>
@@ -227,7 +203,8 @@
     box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
     box.classList.add('intro'); var lg=document.querySelector('.logo'); if(lg) lg.classList.add('intro');
     document.documentElement.classList.remove('intro-wait');
-    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retDigital'){ box.classList.remove('intro'); box.removeEventListener('animationend',e); } }); }
+    window.__rfxGrid=performance.now()+2000;                      // the grid builds itself from 2.0 s (background script)
+    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='flickIn'&&ev.target.classList.contains('ret')){ box.classList.remove('intro'); box.removeEventListener('animationend',e); } }); }
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
 })();
 /* ── THE KEY BOX ───────────────────────────────────────────────────────────────────────────────────────────
@@ -326,7 +303,7 @@
 
   var FS=[
    'precision highp float;',
-   'uniform vec2 R; uniform float OFF, DPR;',
+   'uniform vec2 R; uniform float OFF, DPR, FRONT;',
    'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW, GLOW, GSIG, HOT;',
    'uniform vec3 AMB, GRGB; uniform vec4 G;',
    'float I(float x,float wl){ float k=floor(x/S+.5); return k*wl+clamp(x-k*S,-.5*wl,.5*wl)+.5*wl; }',
@@ -341,6 +318,10 @@
    '  float dy=px.y-HZ;',
    '  if(dy>.5){',
    '    float Z=F/dy, wl=LPX*DPR/D, T=dy/D;',
+   // the build-in (Jon 02:48): FRONT is a screen row moving from the horizon to the bottom. A horizontal line shows once
+   // the front has passed its own row (so each pops in whole, back to front); the vertical lines grow down with it.
+   '    float kz=floor((Z+OFF)/S+.5), zl=max(kz*S-OFF,1e-3), yl=HZ+F/zl;',
+   '    float showH=clamp((FRONT-yl)/(10.*DPR),0.,1.), showV=clamp((FRONT-px.y)/(6.*DPR),0.,1.);',
    // Anti-shimmer (Jon 23:26 "aliasing flickering effect as it moves"): a tent filter (8 sub-pixel samples) instead of
    // a 1-pixel box; lines never drawn thinner than MINW device pixels (wider but fainter, same light); and lines fade
    // out where they pack closer than 2-6 pixels near the horizon. Measured on a 60 fps sequence at the real speed:
@@ -352,6 +333,7 @@
    '      float wv=max(wl,MINW*Z/F);',
    '      cv+=cover((px.x+o-VP)*Z/F, Z/F, wv)*(wl/wv); }',
    '    ch*=.125*smoothstep(2.,6.,F*S/(Z*Z)); cv*=.125*smoothstep(2.,6.,F*S/Z);',
+   '    ch*=showH; cv*=showV;',
    '    float c=clamp(cv+ch-cv*ch,0.,1.);',
    '    float u=(px.x-VP)/(VP*SFALL);',
    '    float a=AMAX*(1.-exp(-T/DFALL))*exp(-u*u);',
@@ -367,8 +349,8 @@
    // and where lines are well apart, so the distance still fades to black (Jon 02:17).
    '    float sh2=sh*.5, sv2=sv*.5, sh3=sh*1.6, sv3=sv*1.6;',
    '    float cut=smoothstep(8.,24.,lh), cutv=smoothstep(8.,24.,lv);',
-   '    float bt=max(exp(-dh*dh/(sh2*sh2))*cut, exp(-dv*dv/(sv2*sv2))*cutv);',
-   '    float bw=max(exp(-dh*dh/(sh3*sh3))*cut, exp(-dv*dv/(sv3*sv3))*cutv);',
+   '    float bt=max(exp(-dh*dh/(sh2*sh2))*cut*showH, exp(-dv*dv/(sv2*sv2))*cutv*showV);',
+   '    float bw=max(exp(-dh*dh/(sh3*sh3))*cut*showH, exp(-dv*dv/(sv3*sv3))*cutv*showV);',
    '    float near=smoothstep(.22,.8,T);',
    '    col+=AMB*a*near*(GLOW*1.6*bt+GLOW*.75*bw);',
    '    col=mix(col,AMB,a*c);',
@@ -399,12 +381,20 @@
     gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx); gl.uniform1f(U('GLOW'),BG.glowAmt); gl.uniform1f(U('GSIG'),BG.glowWidth); gl.uniform1f(U('HOT'),BG.hot);
     gl.uniform3fv(U('AMB'),BG.amber); gl.uniform3fv(U('GRGB'),BG.glow.rgb);
     gl.uniform4f(U('G'),BG.glow.x,BG.glow.y,BG.glow.sx,BG.glow.sy);
-    var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), t0=performance.now(), raf=0;
+    var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), uFRONT=U('FRONT'), t0=performance.now(), raf=0;
+    function front(now){                                   // device-pixel row the grid has built down to
+      if(still.matches) return 1e6;
+      var g=window.__rfxGrid;
+      if(g===undefined) return now>6000?1e6:-1;            // no entrance (script trouble): show it after 6 s
+      var k=Math.min(Math.max((now-g)/900,0),1); if(k>=1) return 1e6;
+      var HZp=BG.horizon*cv.height, e=1-Math.pow(1-k,2);
+      return HZp+(cv.height-HZp+40)*e;
+    }
     function draw(now){
       size(); gl.viewport(0,0,cv.width,cv.height);
       gl.uniform2f(uR,cv.width,cv.height); gl.uniform1f(uDPR,dpr);
       var off=still.matches?0:BG.S*(((now-t0)/1000/BG.cellSeconds)%1);
-      gl.uniform1f(uOFF,off); gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.uniform1f(uOFF,off); gl.uniform1f(uFRONT,front(now)); gl.drawArrays(gl.TRIANGLES,0,3);
       raf=still.matches?0:requestAnimationFrame(draw);
     }
     addEventListener('resize',function(){ if(!raf) draw(performance.now()); });
