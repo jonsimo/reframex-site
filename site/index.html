@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="ReframeX">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://reframex.jonsimo.com/og.jpg?v=1">
-<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },2500);</script>
+<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },4000);</script>
 <style>
   /* Copyright (c) 2026 Jon Simo Inc. All rights reserved.
      Layout and values: Jon's target (reframex_website_mock.png, 2026-12-04 22:20), which is the manager's layout-A
@@ -88,14 +88,14 @@
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
   /* THE ENTRANCE (Jon 01:18), desktop key box and phone note alike, once on load:
-     1. the box irises open from its centre (0-0.6 s);
+     1. the box irises open from its centre (0-1.1 s);
      2. the four corners fly out from the centre with it and land a little WIDER than normal (12 px out);
-     3. they flicker there, like a sight finding focus (0.6-1.0 s);
-     4. they tighten to their normal place (1.0-1.35 s) and flash on landing (1.35-1.6 s).
+     3. they flicker there, like a sight finding focus (1.1-1.9 s);
+     4. they tighten to their normal place (1.9-2.75 s) and flash on landing (2.75-3.15 s).
      --cx / --cy (half the box size) are set by the script before the class goes on. Reduced motion: no entrance. */
   html.intro-wait .box{clip-path:circle(0% at 50% 50%)} html.intro-wait .ret{opacity:0}
-  .frame.intro .box{animation:irisOpen .62s cubic-bezier(.22,1,.36,1) .12s backwards}
-  .frame.intro .ret{animation:retIn 1.48s linear .12s both, retFlash .26s linear 1.48s both}
+  .frame.intro .box{animation:irisOpen 1.1s cubic-bezier(.22,1,.36,1) .15s backwards}      /* Jon 02:05: slower (was .62 s) */
+  .frame.intro .ret{animation:retIn 2.6s linear .15s both, retFlash .4s linear 2.75s both}   /* (was 1.48 s + .26 s) */
   .frame.intro .ret.tl{--sx:1;  --sy:1}  .frame.intro .ret.tr{--sx:-1; --sy:1}
   .frame.intro .ret.bl{--sx:1;  --sy:-1} .frame.intro .ret.br{--sx:-1; --sy:-1}
   @keyframes irisOpen{from{clip-path:circle(0% at 50% 50%)} to{clip-path:circle(75% at 50% 50%)}}
