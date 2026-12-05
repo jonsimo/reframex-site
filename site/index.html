@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="ReframeX">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://reframex.jonsimo.com/og.jpg?v=1">
-<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },4000);</script>
+<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },4500);</script>
 <style>
   /* Copyright (c) 2026 Jon Simo Inc. All rights reserved.
      Layout and values: Jon's target (reframex_website_mock.png, 2026-12-04 22:20), which is the manager's layout-A
@@ -30,7 +30,7 @@
   }
   :root{
     --amb:#ffa60c; --red:#ef4b4f; --txt:#d6d6d6; --dim:#7d7d7d; --cap:#8d8d8d;
-    --page:#0c0c0c;                 /* "slightly lifted blacks": 12/255, measured off Jon's file */
+    --page:#090909;                 /* 9/255 (Jon 02:07: more contrast; was 12, his file's lift) */
     --w:min(620px, calc(100vw - 48px));
     /* Optical alignment of the logo to the box (Jon 22:22: "better visual alignment compared to perfect alignment").
        The sphere touches the left edge at one point and the X's arms end in points, so a mathematically flush logo
@@ -55,7 +55,25 @@
         /* the extra width also makes it a hair taller: grow upward so the box stays where Jon's file has it */
         margin-top:calc((var(--logo-over-left) + var(--logo-over-right)) * -0.1726)}
   .exact .logo{width:var(--w); transform:none; margin-top:0}
-  .logo>img{display:block; width:100%; height:auto}
+  .logo{aspect-ratio:1240/214}
+  /* The lockup in three parts so it can enter (Jon 02:06): the amber rule (drawn here, 5/1240 of the width at
+     x 255.5/1240), the words (SIMO PLUGINS / REFRAMEX, the PNG with the sphere and rule cut out) inside a box that
+     starts just right of the rule, so they can slide out from behind it, and the sphere. Same pixels as before at rest. */
+  .rule{position:absolute; left:20.605%; width:.403%; top:0; height:100%; background:var(--amb)}
+  .words{position:absolute; left:21.2%; right:0; top:0; height:100%; overflow:hidden}
+  .words img{position:absolute; top:0; left:-26.904%; width:126.904%; height:auto; display:block}
+  /* THE LOGO'S ENTRANCE (Jon 02:06), once on load, before the key box:
+     1. the rule irises open from its centre (0-0.6 s);
+     2. the sphere starts as a flat line that opens from its centre, then both of its rings turn in 3D into the
+        sphere (script, 0.15-1.6 s);
+     3. the words slide out from behind the rule, fading up (0.5-1.3 s), then flicker in (1.3-1.75 s). */
+  html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img{opacity:0} html.intro-wait .sph svg{opacity:0}
+  .logo.intro .rule{animation:ruleOpen .6s cubic-bezier(.22,1,.36,1) both}
+  .logo.intro .words img{animation:wordsIn .8s cubic-bezier(.22,1,.36,1) .5s both, wordsFlicker .45s step-end 1.3s both}
+  @keyframes ruleOpen{from{transform:scaleY(0)} to{transform:scaleY(1)}}
+  @keyframes wordsIn{from{transform:translateX(-22%); opacity:0} to{transform:none; opacity:1}}
+  @keyframes wordsFlicker{0%{opacity:1} 12%{opacity:.2} 24%{opacity:1} 38%{opacity:.35} 50%{opacity:1} 66%{opacity:.6} 78%{opacity:1} 100%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){ .logo.intro .rule,.logo.intro .words img{animation:none} }
   /* THE SPHERE: the master SVG (graphics/ReframeX-Sphere-Perfect.svg) placed exactly where the lockup PNG had it.
      Grab it and it becomes a real 3D sphere (WebGL): the rim is the sphere's outline, the band is a torus fitted to
      the SVG (IoU 0.97). Let go and it springs back the way it came, with inertia, then the SVG returns. */
@@ -94,8 +112,8 @@
      4. they tighten to their normal place (1.9-2.75 s) and flash on landing (2.75-3.15 s).
      --cx / --cy (half the box size) are set by the script before the class goes on. Reduced motion: no entrance. */
   html.intro-wait .box{clip-path:circle(0% at 50% 50%)} html.intro-wait .ret{opacity:0}
-  .frame.intro .box{animation:irisOpen 1.1s cubic-bezier(.22,1,.36,1) .15s backwards}      /* Jon 02:05: slower (was .62 s) */
-  .frame.intro .ret{animation:retIn 2.6s linear .15s both, retFlash .4s linear 2.75s both}   /* (was 1.48 s + .26 s) */
+  .frame.intro .box{animation:irisOpen 1.1s cubic-bezier(.22,1,.36,1) .7s backwards}      /* Jon 02:05: slower; starts after the logo */
+  .frame.intro .ret{animation:retIn 2.6s linear .7s both, retFlash .4s linear 3.3s both}
   .frame.intro .ret.tl{--sx:1;  --sy:1}  .frame.intro .ret.tr{--sx:-1; --sy:1}
   .frame.intro .ret.bl{--sx:1;  --sy:-1} .frame.intro .ret.br{--sx:-1; --sy:-1}
   @keyframes irisOpen{from{clip-path:circle(0% at 50% 50%)} to{clip-path:circle(75% at 50% 50%)}}
@@ -150,7 +168,8 @@
 <a class="home" href="https://jonsimo.com/">&larr; jonsimo.com</a>
 <main class="stack">
   <h1 class="logo">
-    <img src="reframex-logo-text.png" alt="ReframeX by Simo Plugins" width="1240" height="214">
+    <span class="words"><img src="reframex-logo-words.png" alt="ReframeX by Simo Plugins" width="1240" height="214"></span>
+    <span class="rule" aria-hidden="true"></span>
     <span class="sph" id="sph" aria-hidden="true">
       <svg viewBox="-164.5 -164.5 329 329"><path fill="#FFA60C" fill-rule="evenodd" d="M 158 0 A 158 158 0 1 0 -158 0 A 158 158 0 1 0 158 0 Z M -131.7293 -33.1516 A 136.5 126.5 0 0 1 131.7293 -33.1516 A 154 64 0 0 0 -131.7293 -33.1516 Z M 132 0 A 132 37.5 0 1 1 -132 0 A 132 37.5 0 1 1 132 0 Z M 131.7293 33.1516 A 136.5 126.5 0 0 1 -131.7293 33.1516 A 154 64 0 0 0 131.7293 33.1516 Z"/></svg>
       <canvas></canvas>
@@ -184,7 +203,9 @@
   var box=document.getElementById('frame'); if(!box) return;
   function go(){ var r=box.getBoundingClientRect();
     box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
-    box.classList.add('intro'); document.documentElement.classList.remove('intro-wait');
+    box.classList.add('intro'); var lg=document.querySelector('.logo'); if(lg) lg.classList.add('intro');
+    document.documentElement.classList.remove('intro-wait');
+    window.dispatchEvent(new Event('rfx-intro'));                  // the sphere script runs its own part
     box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retFlash'){ box.classList.remove('intro'); box.removeEventListener('animationend',e); } }); }
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
 })();
@@ -271,10 +292,10 @@
    The floor drifts toward the viewer, one cell per 5 s, and stands still under prefers-reduced-motion.
    To change the look, change BG only. */
 (function(){
-  var BG={ horizon:.55, cellSeconds:5,   /* Jon 00:23 'too slow' (was 9; 2.6 was 'much too fast') */ linePx:1.5, base:12/255,
+  var BG={ horizon:.55, cellSeconds:5,   /* Jon 00:23 'too slow' (was 9; 2.6 was 'much too fast') */ linePx:1.5, base:9/255,   /* Jon 02:07: more contrast, less muddy blacks (was 12) */
            amber:[1,166/255,12/255], alphaMax:.92, depthFall:.15, sideFall:1.15,   /* .86 in his file; a touch hotter for contrast (Jon 22:51) */
            glow:{x:.504, y:.9235, sx:.504, sy:.166, rgb:[7.1/255,5.65/255,3.55/255]},   /* Jon 22:51: calmer lift near the bottom: half his file's +14/11/7 */
-           grain:1.6/255 /* per CSS pixel x device pixel ratio; Jon 00:23 'way too heavy' (was 3.6, his file's level) */, S:.3, minLinePx:1.25 /* device px */ };
+           grain:1.6/255 /* per CSS pixel x device pixel ratio; Jon 00:23 'way too heavy' (was 3.6, his file's level) */, S:.3, minLinePx:1.25 /* device px */, glowAmt:.2, glowWidth:3.2 /* x the line's width */ };
   var cv=document.getElementById('bg');
   var still=matchMedia('(prefers-reduced-motion: reduce)');
   var dpr=Math.min(window.devicePixelRatio||1,2);
@@ -285,7 +306,7 @@
   var FS=[
    'precision highp float;',
    'uniform vec2 R; uniform float OFF, DPR;',
-   'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW;',
+   'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW, GLOW, GSIG;',
    'uniform vec3 AMB, GRGB; uniform vec4 G;',
    'float I(float x,float wl){ float k=floor(x/S+.5); return k*wl+clamp(x-k*S,-.5*wl,.5*wl)+.5*wl; }',
    'float cover(float c,float fp,float wl){ return clamp((I(c+.5*fp,wl)-I(c-.5*fp,wl))/fp,0.,1.); }',
@@ -313,6 +334,15 @@
    '    float c=clamp(cv+ch-cv*ch,0.,1.);',
    '    float u=(px.x-VP)/(VP*SFALL);',
    '    float a=AMAX*(1.-exp(-T/DFALL))*exp(-u*u);',
+   // Glow (Jon 02:07 "not really seeing any glow"): a soft gaussian halo around each line, from the exact on-screen
+   // distance to the nearest line, sized to the line's own width at that depth, so it is wide up close and fades
+   // with the same depth and side fall-off as the lines. Smooth by construction: adds no shimmer.
+   '    float lh=F*S/(Z*Z), lv=F*S/Z;',                                  // line spacing on screen, px
+   '    float fh=fract((Z+OFF)/S+.5)-.5, fv=fract((px.x-VP)*Z/F/S+.5)-.5;',
+   '    float dh=abs(fh)*lh, dv=abs(fv)*lv;',                             // px to the nearest horizontal / vertical line
+   '    float sh=GSIG*max(wl*F/(Z*Z),.6*DPR), sv=GSIG*max(wl*F/Z,.6*DPR);',
+   '    float glw=max(exp(-dh*dh/(sh*sh))*smoothstep(3.,10.,lh), exp(-dv*dv/(sv*sv))*smoothstep(3.,10.,lv));',
+   '    col+=AMB*GLOW*a*glw;',
    '    col=mix(col,AMB,a*c);',
    '  }',
    '  float n=(h12(px)+h12(px+71.3)+h12(px+143.9)-1.5)*2.;',               // ~N(0,1), zero mean
@@ -337,7 +367,7 @@
     var U=function(n){ return gl.getUniformLocation(pr,n); };
     gl.uniform1f(U('HZF'),BG.horizon); gl.uniform1f(U('LPX'),BG.linePx); gl.uniform1f(U('BASE'),BG.base);
     gl.uniform1f(U('AMAX'),BG.alphaMax); gl.uniform1f(U('DFALL'),BG.depthFall); gl.uniform1f(U('SFALL'),BG.sideFall);
-    gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx);
+    gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx); gl.uniform1f(U('GLOW'),BG.glowAmt); gl.uniform1f(U('GSIG'),BG.glowWidth);
     gl.uniform3fv(U('AMB'),BG.amber); gl.uniform3fv(U('GRGB'),BG.glow.rgb);
     gl.uniform4f(U('G'),BG.glow.x,BG.glow.y,BG.glow.sx,BG.glow.sy);
     var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), t0=performance.now(), raf=0;
@@ -352,7 +382,9 @@
     still.addEventListener('change',function(){ if(!raf) raf=requestAnimationFrame(draw); });
     draw(performance.now());
   } else {
-    /* No WebGL: the same maths once, still, on a 2D canvas at CSS resolution. */
+    /* No WebGL: the same maths once, still, on a 2D canvas at CSS resolution. A canvas that was asked for WebGL can't
+       give a 2D context, so the fallback draws on a fresh copy of it. */
+    var fresh=cv.cloneNode(false); cv.parentNode.replaceChild(fresh,cv); cv=fresh;
     function draw2d(){
       dpr=1; var w=cv.width=innerWidth, h=cv.height=innerHeight, cx=cv.getContext('2d'), im=cx.createImageData(w,h), d=im.data;
       var HZ=BG.horizon*h, D=h-HZ, F=D*420/405, VP=w/2, wl=BG.linePx/D, S=BG.S;
@@ -388,17 +420,24 @@
   if(!gl){ el.style.cursor='default'; return; }
   var FS=[
    'precision highp float;',
-   'uniform vec2 RES; uniform mat3 M; uniform float DIM;',
+   'uniform vec2 RES; uniform mat3 M; uniform float DIM, RA;',
    'const float R=144.17, A=10.1, B=12.97, U=164.5;',
    'float sdT(vec3 p){ vec2 q=vec2(length(p.xz)-R, p.y); return (length(q/vec2(A,B))-1.)*min(A,B); }',
+   // the rim as a 3D ring (only during the entrance): radius 144.75, tube 13.25, turned RA about the x axis
+   'float sdR(vec3 p){ float c=cos(RA), s=sin(RA); vec3 l=vec3(p.x, c*p.y+s*p.z, -s*p.y+c*p.z);',
+   '  return length(vec2(length(l.xy)-144.75, l.z))-13.25; }',
    'void main(){',
    '  vec2 uv=gl_FragCoord.xy/RES*2.-1.; vec2 p=vec2(uv.x,-uv.y)*U; float px=2.*U/RES.x;',
    '  float dOut=158.-length(p), dIn=(length(p/vec2(136.5,126.5))-1.)*131.5;',
-   '  float rim=clamp(.5+min(dOut,dIn)/px,0.,1.);',
+   '  float rim2=clamp(.5+min(dOut,dIn)/px,0.,1.);',
    '  vec3 o=M*vec3(p,-200.), d=M*vec3(0.,0.,1.);',
-   '  float t=30., md=1e5, hz=0.; bool hit=false;',
-   '  for(int i=0;i<90;i++){ float h=sdT(o+d*t); if(h<md){md=h; hz=t-200.;} if(h<.05){hit=true; break;}',
-   '    t+=max(h*.8,.4); if(t>370.) break; }',
+   '  vec3 ov=vec3(p,-200.);',
+   '  float t=30., md=1e5, mr=1e5, hz=0.; bool hit=false, hitR=false; bool r3=RA>.0005;',
+   '  for(int i=0;i<110;i++){ float h=sdT(o+d*t); float hr=r3?sdR(ov+vec3(0.,0.,t)):1e5;',
+   '    if(h<md){md=h; hz=t-200.;} if(hr<mr) mr=hr; if(h<.05) hit=true; if(hr<.05) hitR=true;',
+   '    if(hit&&(hitR||!r3)) break; t+=max(min(hit?1e5:h, hitR?1e5:hr)*.8,.4); if(t>370.) break; }',
+   '  float rim3=hitR?1.:clamp(.5-mr/px,0.,1.);',
+   '  float rim=r3?mix(rim3,rim2,1.-smoothstep(0.,.18,RA)):rim2;',
    '  float tor=hit?1.:clamp(.5-md/px,0.,1.);',                         // inside = 1; a ray that just misses = edge AA
    '  float back=hz>0.?DIM*.42:0.;',                                  // far half of the band, only while moving
    '  vec3 amb=vec3(1.,166./255.,12./255.);',
@@ -416,7 +455,8 @@
   var buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   var loc=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-  var uRES=gl.getUniformLocation(pr,'RES'), uM=gl.getUniformLocation(pr,'M'), uDIM=gl.getUniformLocation(pr,'DIM');
+  var uRES=gl.getUniformLocation(pr,'RES'), uM=gl.getUniformLocation(pr,'M'), uDIM=gl.getUniformLocation(pr,'DIM'), uRA=gl.getUniformLocation(pr,'RA');
+  var ra=0;                                     // the rim's turn (radians): pi/2 = seen edge-on (a flat line), 0 = the logo
   gl.clearColor(0,0,0,0);
 
   /* Orientation as a quaternion: the band's rotation as seen from the viewer (x right, y down, z into the screen).
@@ -435,7 +475,7 @@
   function size(){ var d=Math.min(window.devicePixelRatio||1,3), w=Math.max(2,Math.round(el.clientWidth*d));
     if(cv.width!==w){ cv.width=cv.height=w; } }
   function draw(){ size(); gl.viewport(0,0,cv.width,cv.height); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(uRES,cv.width,cv.height); gl.uniformMatrix3fv(uM,false,mat(q)); gl.uniform1f(uDIM,dim);
+    gl.uniform2f(uRES,cv.width,cv.height); gl.uniformMatrix3fv(uM,false,mat(q)); gl.uniform1f(uDIM,dim); gl.uniform1f(uRA,ra);
     gl.drawArrays(gl.TRIANGLES,0,3); }
 
   /* Jon 23:22: "reset by sort of springing back in the way it came, with inertia".
@@ -451,8 +491,28 @@
   function pose(){ q=qnorm(qmul(qexp(A[0],A[1]),REST)); }
   function land(){ el.classList.add('fading'); el.classList.remove('live');
     clearTimeout(fadeT); fadeT=setTimeout(function(){ el.classList.remove('fading'); },260); }
+  /* The entrance (Jon 02:06): a flat amber line opens from its centre, then both rings turn in 3D into the sphere:
+     the rim from edge-on (90 deg) to face-on, the band from flat (0) to the logo's 20.53 deg tilt. Then the SVG. */
+  var intro=null;
+  function easeIO(k){ return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2; }
+  window.addEventListener('rfx-intro',function(){
+    if(still.matches) return;
+    intro={t0:performance.now()+150, open:350, turn:1100};
+    ra=Math.PI/2; q=qaxis(1,0,0,0); dim=0; cv.style.clipPath='inset(0 50% 0 50%)';
+    clearTimeout(fadeT); el.classList.remove('fading'); el.classList.add('live'); phase='intro'; last=0; draw(); kick();
+  });
+  function introStep(now){
+    var t=now-intro.t0;
+    var c=Math.max(0,Math.min(t/intro.open,1)), co=1-Math.pow(1-c,3);
+    cv.style.clipPath=c>=1?'':'inset(0 '+(50*(1-co))+'% 0 '+(50*(1-co))+'%)';
+    var k=Math.max(0,Math.min((t-intro.open*.6)/intro.turn,1)), e=easeIO(k);
+    ra=(1-e)*Math.PI/2; q=qaxis(1,0,0,e*TILT); dim=.55*Math.sin(Math.PI*k);
+    if(k>=1){ intro=null; ra=0; dim=0; A=[0,0]; V=[0,0]; pose(); draw(); phase='rest'; land(); return false; }
+    return true;
+  }
   function loop(now){
     raf=0;
+    if(phase==='intro'){ if(introStep(now)){ draw(); raf=requestAnimationFrame(loop); } return; }
     var dt=Math.min((now-(last||now))/1000,.05); last=now;
     if(phase==='drag'){ dim=Math.min(1,dim+dt*6); }
     if(phase==='spring'){
@@ -472,6 +532,7 @@
   el.addEventListener('pointerdown',function(e){
     if(e.button!==undefined&&e.button!==0) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
+    if(intro){ intro=null; ra=0; cv.style.clipPath=''; }  // grabbing during the entrance ends it
     drag={x:e.clientX,y:e.clientY,t:performance.now()};    // grabbing mid-spring catches it where it is
     V=[0,0]; phase='drag'; last=0; pose(); draw();
     clearTimeout(fadeT); el.classList.remove('fading'); el.classList.add('live','grabbing'); kick();
