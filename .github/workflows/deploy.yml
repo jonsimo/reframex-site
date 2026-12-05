@@ -3,7 +3,7 @@
 #
 # Nothing secret lives in this repo. The workflow builds worker/wrangler.toml from wrangler.toml.example using:
 #   repo SECRETS    CLOUDFLARE_API_TOKEN (Workers deploy token, made by Jon), CLOUDFLARE_ACCOUNT_ID
-#   repo VARIABLES  KEY_PUBLIC_HEX (Jon's key, public half), REVOKED, BUILD_ENDS, RELEASE_TAG   (all optional)
+#   repo VARIABLES  KEY_PUBLIC_HEX (Jon's key, public half), REVOKED, BUILD_ENDS, RELEASE_TAG, GATEKEEPER_URL   (all optional)
 # The Worker's own secrets (DOWNLOAD_SECRET, GITHUB_TOKEN) stay on Cloudflare; a deploy never touches them.
 # Until the two repo secrets exist, the deploy step is skipped (the tests still run).
 name: Deploy
@@ -37,6 +37,7 @@ jobs:
           HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           KEY_PUBLIC_HEX: ${{ vars.KEY_PUBLIC_HEX }}
           REVOKED: ${{ vars.REVOKED }}
+          GATEKEEPER_URL: ${{ vars.GATEKEEPER_URL }}
           BUILD_ENDS: ${{ vars.BUILD_ENDS }}
           RELEASE_TAG: ${{ vars.RELEASE_TAG }}
         run: node scripts/make-wrangler-toml.mjs

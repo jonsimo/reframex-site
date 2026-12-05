@@ -226,3 +226,51 @@ test("shared repo: only rfx- releases, newest by BUILD; never Lazy's, never GitH
   const forged = await makeTicket(SECRET, key.k, Math.floor(Date.now() / 1000), { t: "leh-v1.0.12", a: "Lazy.Editor.Helper.1.0.12.dmg" });
   assert.equal((await download(new Request("https://x/download/" + forged), env(), forged)).status, 502, "even a validly signed ticket can't fetch a Lazy file");
 });
+
+// ── M274: Lazy-style keys forwarded to Jon's gatekeeper ─────────────────────────────────────────────────────────
+test("gatekeeper keys: forwarded by the page path, answers mapped, other origins refused", async () => {
+  const before = globalThis.fetch;
+  const sent = [];
+  const GK = {
+    "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK": [200, { latest: "0.1.0-alpha1", build: 11, notes: "", url: "https://alpha.vectordrift.io/download/TOK",
+                                           sha256: "a".repeat(64), label: "rfx-jon-simo", tester: "Jon Simo", expires: 1797073784 }],
+    "AAAABBBBCCCCDDDDEEEEFFFFGGGG": [403, { error: "expired" }],
+    "HHHHJJJJKKKKMMMMNNNNPPPPQQQQ": [403, { error: "not authorised" }],
+    "RRRRSSSSTTTTVVVVWWWWXXXXYYYY": [200, { latest: "0", build: 0, current: true, label: "rfx-sam", tester: "Sam", expires: 1797073784 }],
+    "5555666677778888999900001111": [200, { latest: "1", build: 1, url: "https://evil.example/download/x" }],
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) !== "https://alpha.vectordrift.io/check") return before(url, init);
+    const b = JSON.parse(init.body); sent.push(b);
+    const a = GK[b.key];
+    if (!a) throw new Error("network down");
+    return new Response(JSON.stringify(a[1]), { status: a[0], headers: { "content-type": "application/json" } });
+  };
+  try {
+    // works even before the JSIKEY2 public key is configured, and with dashes, spaces and lower case
+    const ok = await check(post(JSON.stringify({ key: " k7qm-2xpa-9dth-w3nb-hfj6-r8ce-5vyk " })), env({ KEY_PUBLIC_HEX: "" }));
+    assert.equal(ok.status, 200);
+    const j = await ok.json();
+    assert.deepEqual(j, { ok: true, url: "https://alpha.vectordrift.io/download/TOK", version: "0.1.0-alpha1", build: 11,
+                          tester: "Jon Simo", label: "rfx-jon-simo", until: 1797073784 });
+    assert.deepEqual(sent[0], { key: "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK", version: "0", build: 0, platform: "darwin-arm64", product: "reframex" });
+    assert.equal("device_id" in sent[0], false, "the page must never claim a Mac");
+    const ex = await check(post(JSON.stringify({ key: "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG" })), env());
+    assert.equal(ex.status, 403); assert.equal((await ex.json()).error, "expired");
+    const no = await check(post(JSON.stringify({ key: "HHHH-JJJJ-KKKK-MMMM-NNNN-PPPP-QQQQ" })), env());
+    assert.equal(no.status, 403); assert.equal((await no.json()).error, "not authorised");
+    const nb = await check(post(JSON.stringify({ key: "RRRR-SSSS-TTTT-VVVV-WWWW-XXXX-YYYY" })), env());
+    assert.equal(nb.status, 503); assert.deepEqual(await nb.json(), { error: "no build", tester: "Sam", label: "rfx-sam", until: 1797073784 });
+    const evil = await check(post(JSON.stringify({ key: "5555-6666-7777-8888-9999-0000-1111" })), env());
+    assert.equal(evil.status, 503, "a download link on any other host is never passed on");
+    // a staging gatekeeper is allowed by name, anything else is refused before any request is made
+    assert.equal((await check(post(JSON.stringify({ key: "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG" })), env({ GATEKEEPER_URL: "https://evil.example" }))).status, 503);
+    const down = await check(post(JSON.stringify({ key: "2222-3333-4444-5555-6666-7777-8888" })), env());
+    assert.equal(down.status, 503); assert.equal((await down.json()).error, "gatekeeper unavailable");
+    // JSIKEY2 keys still take the old path
+    const key = await issue(jon.privateKey);
+    assert.equal((await check(post(JSON.stringify({ key: key.text })), env())).status, 200);
+  } finally {
+    globalThis.fetch = before;
+  }
+});

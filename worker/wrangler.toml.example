@@ -53,3 +53,6 @@ BUILD_ENDS = "0"
 RELEASE_REPO = "jonsimo/alpha-tracker-releases"
 # Empty = the newest rfx- build. An rfx- tag (e.g. "rfx-v0.1.0-b26120601") pins that build: the way to roll back.
 RELEASE_TAG = ""
+# Jon\'s gatekeeper, which checks the XXXX-… keys (M274). Empty = https://alpha.vectordrift.io. A staging test may
+# point it at https://staging.alpha-tracker-gatekeeper.pages.dev; any other host is refused by the Worker.
+GATEKEEPER_URL = ""

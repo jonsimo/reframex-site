@@ -3,7 +3,10 @@
 //
 // It does three things, like Lazy Editor Helper's gatekeeper page does for lazy.jonsimo.com:
 //   GET  /, /reframex-logo.png, …   the page (static assets in ../site), with strict security headers
-//   POST /check            {"key":"JSIKEY2...."}
+//   POST /check            {"key":"XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"}  forwarded to Jon's gatekeeper (see gatekeeperCheck)
+//                          200 {"ok":true,"url":"https://alpha.vectordrift.io/download/<token>","tester","label","until",…}
+//                          403 {"error":"expired"} or {"error":"not authorised"} · 503 {"error":"no build"} · 429 · 400
+//   POST /check            {"key":"JSIKEY2...."}  (the earlier signed keys, until the switch is done)
 //                          200 {"ok":true,"url":"/download/<ticket>","version":"…","until":<key end, seconds>}
 //                          403 {"error":"not authorised"}   every refused key: bad signature, expired, revoked, ended
 //                          400 {"error":"bad request"} · 405 · 429 {"error":"slow down"} · 503 {"error":"not configured"}
@@ -117,6 +120,52 @@ async function goodKey(body, env, t) {
   return { key };
 }
 
+// ── Gatekeeper keys (M274) ─────────────────────────────────────────────────────────────────────────────────
+// The key is checked by Jon's gatekeeper exactly the way Lazy's download page does it (the "page path": version
+// "0", build 0, no device_id, so no Mac is claimed: the seat belongs to the Mac that runs Premiere). The gatekeeper
+// also streams the .pkg: its /download/<token> link is good for 7 days and dies at once if the key is revoked.
+const GATEKEEPER = "https://alpha.vectordrift.io";
+const GK_ORIGINS = /^https:\/\/(alpha\.vectordrift\.io|[a-z0-9-]+\.alpha-tracker-gatekeeper\.pages\.dev)$/;
+
+// The gatekeeper's own normalise() (src/lib.js): upper case, drop whitespace - and _, I/L -> 1, O -> 0.
+export function gkNormalise(raw) {
+  return String(raw).toUpperCase().replace(/[\s\-_]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0").slice(0, 128);
+}
+export function isGatekeeperKey(raw) {
+  return /^[0-9A-Z]{28}$/.test(gkNormalise(raw));
+}
+
+async function gatekeeperCheck(rawKey, env) {
+  const base = (env.GATEKEEPER_URL || GATEKEEPER).replace(/\/+$/, "");
+  if (!GK_ORIGINS.test(base)) return json(503, { error: "not configured" });
+  let r, j = null;
+  try {
+    r = await fetch(base + "/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key: gkNormalise(rawKey), version: "0", build: 0, platform: "darwin-arm64",
+                             product: "reframex" }),
+      signal: AbortSignal.timeout(10000),
+    });
+    j = await r.json().catch(() => null);
+  } catch {
+    return json(503, { error: "gatekeeper unavailable" });
+  }
+  if (r.status === 403) return json(403, { error: j && j.error === "expired" ? "expired" : "not authorised" });
+  if (r.status === 429) return json(429, { error: "slow down" });
+  if (r.status === 400) return json(400, { error: "bad request" });
+  if (!r.ok || !j || typeof j !== "object") return json(503, { error: "gatekeeper unavailable" });
+  const who = { tester: typeof j.tester === "string" ? j.tester.slice(0, 80) : null,
+                label: typeof j.label === "string" ? j.label.slice(0, 80) : null,
+                until: Number.isSafeInteger(j.expires) ? j.expires : null };
+  if (typeof j.url !== "string") return json(503, { error: "no build", ...who });
+  let u;
+  try { u = new URL(j.url); } catch { return json(503, { error: "gatekeeper unavailable" }); }
+  if (!GK_ORIGINS.test(u.origin) || !u.pathname.startsWith("/download/")) return json(503, { error: "gatekeeper unavailable" });
+  return json(200, { ok: true, url: u.href, version: typeof j.latest === "string" ? j.latest : null,
+                     build: Number.isSafeInteger(j.build) ? j.build : null, ...who });
+}
+
 async function release(env) {
   try {
     return await latestRelease(env);
@@ -128,8 +177,11 @@ async function release(env) {
 export async function check(request, env, t = now()) {
   if (request.method !== "POST") return json(405, { error: "method not allowed" });
   if (await limited(env.CHECK_LIMIT, request)) return json(429, { error: "slow down" });
+  const body = await readJsonBody(request);
+  // Jon 2026-12-05 (M274): Lazy-style keys XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX live on his gatekeeper.
+  if (body && typeof body.key === "string" && isGatekeeperKey(body.key)) return gatekeeperCheck(body.key, env);
   if (!configured(env)) return json(503, { error: "not configured" });
-  const g = await goodKey(await readJsonBody(request), env, t);
+  const g = await goodKey(body, env, t);
   if (g.status === 400) return json(400, { error: "bad request" });
   if (g.status === 403) return json(403, { error: "not authorised" });
   const rel = await release(env);

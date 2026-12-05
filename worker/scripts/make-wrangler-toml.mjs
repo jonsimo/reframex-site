@@ -18,6 +18,7 @@ setVar("KEY_PUBLIC_HEX", process.env.KEY_PUBLIC_HEX || "");
 setVar("REVOKED", process.env.REVOKED || "");
 setVar("BUILD_ENDS", process.env.BUILD_ENDS || "0");
 setVar("RELEASE_TAG", process.env.RELEASE_TAG || "");
+setVar("GATEKEEPER_URL", process.env.GATEKEEPER_URL || "");
 writeFileSync("wrangler.toml", t);
 console.log("wrangler.toml written from the example (values not printed).");
 out("ready", "yes");

@@ -249,9 +249,10 @@
   var STAMP=msg.textContent;
   var SAY={
     checking:'Checking…',
-    refused:"This key isn't valid or has expired. Ask Jon for a new one.",
-    keyid:"That's the key's ID. Paste the full key: it starts with JSIKEY2.",
-    notkey:"That isn't a ReframeX key. Keys start with JSIKEY2.",
+    refused:"This key isn't valid. Ask Jon for a new one.",
+    expired:"This key has expired. Ask Jon for a new one.",
+    keyid:"That's a key ID. Paste the full key Jon sent you.",
+    notkey:"That isn't a ReframeX key. Check you copied the whole key.",
     busy:'Too many tries from here. Give it a minute.',
     fault:'The server is having a problem. Try again in a few minutes.',
     offline:"Couldn't reach the server. Check your connection.",
@@ -275,6 +276,11 @@
   }
   function intelMac(){ return ARCH.indexOf('x86')>=0; }
 
+  // the download link is ours (/download/…) or Jon's gatekeeper's, nothing else
+  function okUrl(u){ return typeof u==='string' && (u.indexOf('/download/')===0 ||
+    /^https:\/\/(alpha\.vectordrift\.io|[a-z0-9-]+\.alpha-tracker-gatekeeper\.pages\.dev)\/download\/[\w.-]+$/.test(u)); }
+  function nameFromLabel(l){ if(typeof l!=='string') return ''; return l.replace(/^rfx-/,'').split('-').filter(Boolean)
+    .map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1); }).join(' '); }
   function testerName(key){                      // JSIKEY2.<payload>.<sig>: the payload's "t" is the tester's name
     try{ var p=key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); while(p.length%4) p+='=';
       var t=JSON.parse(decodeURIComponent(escape(atob(p)))).t; return typeof t==='string'?t.trim().slice(0,60):''; }
@@ -291,8 +297,11 @@
     if(!key){ k.focus(); return; }
     if(!isMac()||intelMac()) return say(SAY.notmac,true);
     // Jon 06:08: catch the common mistakes here, before asking the server
-    if(/^[0-9A-Z]{4}(-?[0-9A-Z]{4}){3}$/i.test(key)) return say(SAY.keyid,true);
-    if(!/^JSIKEY2\./i.test(key)) return say(SAY.notkey,true);
+    // M274: keys look like Lazy's, XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX (checked by Jon's gatekeeper);
+    // the older signed JSIKEY2 keys still work until the switch is done
+    var gk=key.replace(/[-_]/g,'').toUpperCase();
+    if(/^[0-9A-Z]{16}$/.test(gk)) return say(SAY.keyid,true);
+    if(!/^[0-9A-Z]{28}$/.test(gk) && !/^JSIKEY2\./i.test(key)) return say(SAY.notkey,true);
     b.disabled=true; say(SAY.checking,false);
     var r;
     try{
@@ -300,17 +309,18 @@
                               body:JSON.stringify({key:key}),cache:'no-store',credentials:'omit'});
     }catch(err){ b.disabled=false; return say(SAY.offline,true); }
     b.disabled=false;
-    if(r.status===403||r.status===400) return say(SAY.refused,true);
+    if(r.status===403||r.status===400){ var e403=null; try{ e403=(await r.json()).error; }catch(err){}
+      return say(e403==='expired'?SAY.expired:SAY.refused,true); }
     if(r.status===429) return say(SAY.busy,true);
     if(r.status===503){ var e503=null; try{ e503=(await r.json()).error; }catch(err){}
       return say(e503==='no build'?SAY.nobuild:SAY.fault,true); }
     if(!r.ok) return say(SAY.fault,true);
     var j; try{ j=await r.json(); }catch(err){ return say(SAY.fault,true); }
-    if(!j||!j.url||j.url.indexOf('/download/')!==0) return say(SAY.fault,true);
+    if(!j||!okUrl(j.url)) return say(SAY.fault,true);
     /* The key is accepted: the row turns into the plug-in's own wording (value in amber) and one Download
        button. The box keeps its height. */
     /* Jon 05:54: the row names the tester, from the key's own payload (not secret: it is part of the key text) */
-    until.textContent='Alpha Tester \u201C'+(testerName(key)||'Friend')+'\u201D Key';   // instead of "Valid until" (Jon 05:55)
+    until.textContent='Alpha Tester \u201C'+(j.tester||nameFromLabel(j.label)||testerName(key)||'Friend')+'\u201D Key';   // instead of "Valid until" (Jon 05:55)
     dl.href=j.url;
     k.value='';
     say(STAMP,false);
