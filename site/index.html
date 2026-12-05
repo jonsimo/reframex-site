@@ -64,19 +64,27 @@
          /* a soft edge at the rule (Jon 02:17), ~20 px; it ends before the letters, so the logo at rest is untouched */
          -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 4.23%); mask-image:linear-gradient(90deg,transparent 0,#000 4.23%)}
   .words img{position:absolute; top:0; left:-25.3%; width:119.33%;   /* box runs 5% past the logo so the X's glow isn't cut */ height:auto; display:block}
-  /* THE OPENER (Jon 03:46 "so much going on, not professional"): two moves, nothing else. No flicker, no glow.
-     0.20 s  the rule opens from its middle
-     0.60 s  the sphere and the wordmark slide out of the rule together, one gesture, same distance, fading up
-     0.90 s  the grid builds from the horizon toward you (background script)
-     1.75 s  the key box fades up; its corners settle in from slightly wide */
+  /* THE OPENER (Jon 03:52): "REFRAMEX flicker in, something with the sphere, SIMO PLUGINS graduated mask slide in".
+     0.25 s  REFRAMEX flickers on, as one word (opacity only: no glow)
+     0.75 s  the rule opens from its middle
+     0.95 s  the sphere slides out of the rule and spins 1.25 turns in 3D, settling exactly into the logo (WebGL)
+     1.45 s  SIMO PLUGINS slides right behind a soft gradient mask that sweeps left to right
+     1.50 s  the grid: verticals draw from the vanishing point toward you, horizontals fade in back to front (bg script)
+     2.60 s  the key box fades up; its corners settle in from slightly wide */
   html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img,html.intro-wait .sph{opacity:0}
-  .logo.intro .rule{animation:ruleOpen .55s cubic-bezier(.65,0,.35,1) .2s both}
-  .logo.intro .sph{animation:outL .95s cubic-bezier(.16,1,.3,1) .6s both}
-  .logo.intro .words img{animation:outR .95s cubic-bezier(.16,1,.3,1) .6s both}
+  .logo.intro .w-reframe,.logo.intro .w-x{animation:flick .55s step-end .25s both}
+  .logo.intro .rule{animation:ruleOpen .45s cubic-bezier(.65,0,.35,1) .75s both}
+  .logo.intro .sph{animation:outL .95s cubic-bezier(.16,1,.3,1) .95s both}
+  .logo.intro .w-simo{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 50%,transparent 68%,transparent 100%);
+       mask-image:linear-gradient(90deg,#000 0,#000 50%,transparent 68%,transparent 100%);
+       -webkit-mask-size:200% 100%; mask-size:200% 100%; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+       animation:gradIn 1s cubic-bezier(.25,.8,.3,1) 1.45s both}
+  @keyframes flick{0%{opacity:0} 12%{opacity:.55} 22%{opacity:.05} 36%{opacity:.85} 46%{opacity:.25} 60%{opacity:1} 100%{opacity:1}}
   @keyframes ruleOpen{from{transform:scaleY(0)} to{transform:scaleY(1)}}
-  /* both travel ~261/1240 of the logo: the sphere is 221 wide (118%), the word art 1240 wide (21%) */
   @keyframes outL{from{transform:translateX(118%); opacity:0} 45%{opacity:1} to{transform:none; opacity:1}}
-  @keyframes outR{from{transform:translateX(-21%); opacity:0} 45%{opacity:1} to{transform:none; opacity:1}}
+  /* the mask is twice the art's width: at 145% only its clear half covers the art, at 0% only its solid half */
+  @keyframes gradIn{from{transform:translateX(-4%); -webkit-mask-position:145% 0; mask-position:145% 0}
+                    to{transform:none; -webkit-mask-position:0 0; mask-position:0 0}}
   @media (prefers-reduced-motion:reduce){ .logo.intro .rule,.logo.intro .words img,.logo.intro .sph{animation:none} }
   /* THE SPHERE: the master SVG (graphics/ReframeX-Sphere-Perfect.svg) placed exactly where the lockup PNG had it.
      Grab it and it becomes a real 3D sphere (WebGL): the rim is the sphere's outline, the band is a torus fitted to
@@ -114,8 +122,8 @@
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
   /* the key box (see THE ENTRANCE above): revealed from its middle outwards, then its contents and corners flicker on */
   html.intro-wait .box,html.intro-wait .ret{opacity:0}
-  .frame.intro .box{animation:fadeUp .7s cubic-bezier(.16,1,.3,1) 1.75s backwards}
-  .frame.intro .ret{animation:retSettle .9s cubic-bezier(.16,1,.3,1) 1.75s both}
+  .frame.intro .box{animation:fadeUp .7s cubic-bezier(.16,1,.3,1) 2.6s backwards}
+  .frame.intro .ret{animation:retSettle .9s cubic-bezier(.16,1,.3,1) 2.6s both}
   .ret.tl{--sx:-1; --sy:-1} .ret.tr{--sx:1; --sy:-1} .ret.bl{--sx:-1; --sy:1} .ret.br{--sx:1; --sy:1}
   @keyframes fadeUp{from{opacity:0} to{opacity:1}}
   @keyframes retSettle{from{opacity:0; transform:translate(calc(var(--sx)*var(--wide)),calc(var(--sy)*var(--wide)))} to{opacity:1; transform:none}}
@@ -200,12 +208,13 @@
     box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
     box.classList.add('intro'); var lg=document.querySelector('.logo'); if(lg) lg.classList.add('intro');
     document.documentElement.classList.remove('intro-wait');
-    window.__rfxGrid=performance.now()+900;                       // the grid builds itself from 0.9 s (background script)
-    var NAMES=/^(ruleOpen|outL|outR|fadeUp|retSettle)$/;
+    window.__rfxGrid=performance.now()+1500;                      // the grid builds itself from 1.5 s (background script)
+    window.__rfxSpin=performance.now()+950; dispatchEvent(new Event('rfx-spin'));   // the sphere spins out at 0.95 s
+    var NAMES=/^(flick|ruleOpen|outL|gradIn|fadeUp|retSettle)$/;
     function done(){ box.classList.remove('intro'); removeEventListener('pointerdown',skip,true); removeEventListener('keydown',skip,true); }
     function skip(){                                              // any click or key: jump to the end
       if(document.getAnimations) document.getAnimations().forEach(function(a){ try{ if(NAMES.test(a.animationName||'')) a.finish(); }catch(e){} });
-      window.__rfxGrid=performance.now()-10000; done(); }
+      window.__rfxGrid=performance.now()-10000; dispatchEvent(new Event('rfx-skip')); done(); }
     addEventListener('pointerdown',skip,true); addEventListener('keydown',skip,true);
     box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retSettle'){ done(); box.removeEventListener('animationend',e); } }); }
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
@@ -306,7 +315,7 @@
 
   var FS=[
    'precision highp float;',
-   'uniform vec2 R; uniform float OFF, DPR, FRONT;',
+   'uniform vec2 R; uniform float OFF, DPR, FRONT, HF;',
    'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW, GLOW, GSIG, HOT;',
    'uniform vec3 AMB, GRGB; uniform vec4 G;',
    'float I(float x,float wl){ float k=floor(x/S+.5); return k*wl+clamp(x-k*S,-.5*wl,.5*wl)+.5*wl; }',
@@ -324,9 +333,8 @@
    // the build-in (Jon 02:48): FRONT is a screen row moving from the horizon to the bottom. A horizontal line shows once
    // the front has passed its own row (so each pops in whole, back to front); the vertical lines grow down with it.
    '    float kz=floor((Z+OFF)/S+.5), zl=max(kz*S-OFF,1e-3), yl=HZ+F/zl;',
-   '    float bh=FRONT-yl, bv=FRONT-px.y, live=step(FRONT,1e5);',
-   '    float showH=clamp(bh/(10.*DPR),0.,1.), showV=clamp(bv/(6.*DPR),0.,1.);',
-   '    float hotH=live*exp(-max(bh,0.)/(60.*DPR)), hotV=live*exp(-max(bv,0.)/(36.*DPR));',
+   '    float Tl=(yl-HZ)/D;',
+   '    float showH=smoothstep(0.,.35,HF*1.35-Tl), showV=clamp((FRONT-px.y)/(70.*DPR),0.,1.);',
    // Anti-shimmer (Jon 23:26 "aliasing flickering effect as it moves"): a tent filter (8 sub-pixel samples) instead of
    // a 1-pixel box; lines never drawn thinner than MINW device pixels (wider but fainter, same light); and lines fade
    // out where they pack closer than 2-6 pixels near the horizon. Measured on a 60 fps sequence at the real speed:
@@ -338,7 +346,7 @@
    '      float wv=max(wl,MINW*Z/F);',
    '      cv+=cover((px.x+o-VP)*Z/F, Z/F, wv)*(wl/wv); }',
    '    ch*=.125*smoothstep(2.,6.,F*S/(Z*Z)); cv*=.125*smoothstep(2.,6.,F*S/Z);',
-   '    ch*=showH*(1.+1.5*hotH); cv*=showV*(1.+1.5*hotV);',
+   '    ch*=showH; cv*=showV;',
    '    float c=clamp(cv+ch-cv*ch,0.,1.);',
    '    float u=(px.x-VP)/(VP*SFALL);',
    '    float a=AMAX*(1.-exp(-T/DFALL))*exp(-u*u);',
@@ -360,7 +368,6 @@
    '    col+=AMB*a*near*(GLOW*1.6*bt+GLOW*.75*bw);',
    '    col=mix(col,AMB,a*c);',
    '    col+=vec3(1.,.86,.62)*HOT*a*near*c*c;',                        // white-hot core where the line is solid
-   '    col+=vec3(1.,.9,.7)*a*c*max(hotH,hotV);',             // the row that just landed burns white-hot, then cools
    '  }',
    '  float n=(h12(px)+h12(px+71.3)+h12(px+143.9)-1.5)*2.;',               // ~N(0,1), zero mean
    '  col+=n*GRAIN*DPR;',
@@ -387,21 +394,25 @@
     gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx); gl.uniform1f(U('GLOW'),BG.glowAmt); gl.uniform1f(U('GSIG'),BG.glowWidth); gl.uniform1f(U('HOT'),BG.hot);
     gl.uniform3fv(U('AMB'),BG.amber); gl.uniform3fv(U('GRGB'),BG.glow.rgb);
     gl.uniform4f(U('G'),BG.glow.x,BG.glow.y,BG.glow.sx,BG.glow.sy);
-    var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), uFRONT=U('FRONT'), t0=performance.now(), raf=0;
+    var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), uFRONT=U('FRONT'), uHF=U('HF'), t0=performance.now(), raf=0;
     function front(now){                                   // device-pixel row the grid has built down to
       if(still.matches) return 1e6;
       var g=window.__rfxGrid;
       if(g===undefined) return now>10000?1e6:-1;           // no entrance (script trouble): show it after 10 s
-      if(now<g) return -1; var k=Math.min((now-g)/1200,1); if(k>=1) return 1e6; k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;   // eased in and out
-      // rows tick in at an even rate (by depth, not by screen height), so it reads as one row after another
-      var HZp=BG.horizon*cv.height, D=cv.height-HZp, F=D*420/405, zf=Math.sqrt(F*BG.S/2), zn=F/(D+40);
-      return HZp+F/(zf+(zn-zf)*k);
+      if(now<g) return -1; var k=Math.min((now-g)/1000,1); if(k>=1) return 1e6; k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+      // the vertical lines draw down from the horizon toward you, with a soft 70 px head
+      var HZp=BG.horizon*cv.height; return HZp+(cv.height-HZp+70*dpr)*k;
+    }
+    function hfade(now){                                   // 0..1: the horizontal lines fade in, back to front
+      if(still.matches) return 2; var g=window.__rfxGrid;
+      if(g===undefined) return now>10000?2:0;
+      var k=Math.min(Math.max((now-g-400)/1100,0),1); return k>=1?2:1-Math.pow(1-k,3);
     }
     function draw(now){
       size(); gl.viewport(0,0,cv.width,cv.height);
       gl.uniform2f(uR,cv.width,cv.height); gl.uniform1f(uDPR,dpr);
       var off=still.matches?0:BG.S*(((now-t0)/1000/BG.cellSeconds)%1);
-      gl.uniform1f(uOFF,off); gl.uniform1f(uFRONT,front(now)); gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.uniform1f(uOFF,off); gl.uniform1f(uFRONT,front(now)); gl.uniform1f(uHF,hfade(now)); gl.drawArrays(gl.TRIANGLES,0,3);
       raf=still.matches?0:requestAnimationFrame(draw);
     }
     addEventListener('resize',function(){ if(!raf) draw(performance.now()); });
@@ -537,8 +548,20 @@
     if(k>=1){ intro=null; ra=0; dim=0; A=[0,0]; V=[0,0]; pose(); draw(); phase='rest'; land(); return false; }
     return true;
   }
+  /* THE SPIN (Jon 03:52 "something with the sphere"): as it slides out of the rule it turns 1.25 times about the
+     vertical axis and decelerates exactly into the logo pose, the far half of the band dimmed while it moves so it
+     reads as 3D. Then the SVG returns underneath, as after a grab. */
+  var spin=null, TURN=2.5*Math.PI, SPIN_MS=1700;
+  function spinStart(){ if(still.matches||spin||!window.__rfxSpin) return;
+    spin={t0:window.__rfxSpin}; A=[0,-TURN]; V=[0,0]; pose(); clearTimeout(fadeT); el.classList.remove('fading'); el.classList.add('live');
+    phase='spin'; last=0; draw(); kick(); }
+  function spinEnd(){ spin=null; A=[0,0]; V=[0,0]; dim=0; ra=0; pose(); draw(); phase='rest'; land(); }
+  addEventListener('rfx-spin',spinStart); addEventListener('rfx-skip',function(){ if(spin) spinEnd(); });
   function loop(now){
     raf=0;
+    if(phase==='spin'){ var k=Math.max(0,Math.min((now-spin.t0)/SPIN_MS,1)), r=Math.pow(1-k,4);   // ease-out quart
+      if(k>=1){ spinEnd(); return; }
+      A=[0,-TURN*r]; dim=Math.min(1,TURN*4*Math.pow(1-k,3)/(SPIN_MS/1000)*.12); pose(); draw(); raf=requestAnimationFrame(loop); return; }
     if(phase==='intro'){ if(introStep(now)){ draw(); raf=requestAnimationFrame(loop); } return; }
     var dt=Math.min((now-(last||now))/1000,.05); last=now;
     if(phase==='drag'){ dim=Math.min(1,dim+dt*6); }
@@ -560,6 +583,7 @@
     if(e.button!==undefined&&e.button!==0) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
     if(intro){ intro=null; ra=0; cv.style.clipPath=''; }  // grabbing during the entrance ends it
+    if(spin){ spin=null; }                                // grabbing mid-spin catches it where it is
     drag={x:e.clientX,y:e.clientY,t:performance.now()};    // grabbing mid-spring catches it where it is
     V=[0,0]; phase='drag'; last=0; pose(); draw();
     clearTimeout(fadeT); el.classList.remove('fading'); el.classList.add('live','grabbing'); kick();
@@ -581,6 +605,7 @@
   el.addEventListener('pointerup',release); el.addEventListener('pointercancel',release);
   el.addEventListener('lostpointercapture',release);
   addEventListener('resize',function(){ if(phase!=='rest') draw(); });
+  spinStart();                                         // in case the starter ran before this script
 })();
 
 /* ── THE AMBER CURSOR (Jon 01:19: "a cool amber cursor with subtle ghost echoes"; 02:17: an arrow, OS size) ─────
