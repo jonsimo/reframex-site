@@ -631,7 +631,7 @@
     var target=mode==='grab'?7:mode==='link'?4:0; open+=(target-open)*.3;
     P[0].x=mx; P[0].y=my;
     var moving=Math.abs(target-open)>.05;
-    for(var i=1;i<=N;i++){ P[i].x+=(P[i-1].x-P[i].x)*.42; P[i].y+=(P[i-1].y-P[i].y)*.42;
+    for(var i=1;i<=N;i++){ P[i].x+=(P[i-1].x-P[i].x)*.2; P[i].y+=(P[i-1].y-P[i].y)*.2;   // Jon 02:32: slower echoes (was .42)
       if(Math.abs(P[i].x-P[0].x)+Math.abs(P[i].y-P[0].y)>.3) moving=true; }
     if(on){
       if(!still.matches) for(i=N;i>=1;i--){ var a=.22*(1-(i-1)/N)+.0; reticle(P[i].x*dpr,P[i].y*dpr,open,a*.85,mode); }
