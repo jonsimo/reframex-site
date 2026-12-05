@@ -249,7 +249,9 @@
   var STAMP=msg.textContent;
   var SAY={
     checking:'Checking…',
-    refused:"That key isn't valid. Reply to the email it came in and I'll sort it.",
+    refused:"This key isn't valid or has expired. Ask Jon for a new one.",
+    keyid:"That's the key's ID. Paste the full key: it starts with JSIKEY2.",
+    notkey:"That isn't a ReframeX key. Keys start with JSIKEY2.",
     busy:'Too many tries from here. Give it a minute.',
     fault:'The server is having a problem. Try again in a few minutes.',
     offline:"Couldn't reach the server. Check your connection.",
@@ -288,6 +290,9 @@
     var key=k.value.replace(/\s+/g,'');
     if(!key){ k.focus(); return; }
     if(!isMac()||intelMac()) return say(SAY.notmac,true);
+    // Jon 06:08: catch the common mistakes here, before asking the server
+    if(/^[0-9A-Z]{4}(-?[0-9A-Z]{4}){3}$/i.test(key)) return say(SAY.keyid,true);
+    if(!/^JSIKEY2\./i.test(key)) return say(SAY.notkey,true);
     b.disabled=true; say(SAY.checking,false);
     var r;
     try{
