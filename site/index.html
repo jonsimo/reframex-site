@@ -69,7 +69,7 @@
      0.75 s  the rule opens from its middle
      0.95 s  the sphere slides out of the rule and spins 1.25 turns in 3D, settling exactly into the logo (WebGL)
      1.45 s  SIMO PLUGINS slides right behind a soft gradient mask that sweeps left to right
-     1.50 s  the grid: verticals draw from the vanishing point toward you, horizontals fade in back to front (bg script)
+     1.50 s  the grid: verticals shoot out of the vanishing point; the floor rushes in and eases into its drift (bg script)
      2.60 s  the key box fades up; its corners settle in from slightly wide */
   html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img,html.intro-wait .sph{opacity:0}
   .logo.intro .w-reframe,.logo.intro .w-x{animation:flick .55s step-end .25s both}
@@ -399,19 +399,23 @@
       if(still.matches) return 1e6;
       var g=window.__rfxGrid;
       if(g===undefined) return now>10000?1e6:-1;           // no entrance (script trouble): show it after 10 s
-      if(now<g) return -1; var k=Math.min((now-g)/1000,1); if(k>=1) return 1e6; k=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+      if(now<g) return -1; var k=Math.min((now-g)/650,1); if(k>=1) return 1e6; k=1-Math.pow(1-k,3);   // shoot out, ease in
       // the vertical lines draw down from the horizon toward you, with a soft 70 px head
       var HZp=BG.horizon*cv.height; return HZp+(cv.height-HZp+70*dpr)*k;
     }
+    /* the arrival (Jon 03:58 "I wanna feel the lines coming in"): the floor rushes toward you, 12 cells in 2 s,
+       fastest at the start and easing to nothing, so it hands over seamlessly to the slow drift (whole cells: no jump) */
+    function rush(now){ var g=window.__rfxGrid; if(g===undefined||now<g) return 0;
+      var k=Math.min((now-g)/2000,1); return 12*(1-Math.pow(1-k,3)); }
     function hfade(now){                                   // 0..1: the horizontal lines fade in, back to front
       if(still.matches) return 2; var g=window.__rfxGrid;
       if(g===undefined) return now>10000?2:0;
-      var k=Math.min(Math.max((now-g-400)/1100,0),1); return k>=1?2:1-Math.pow(1-k,3);
+      var k=Math.min(Math.max((now-g-150)/900,0),1); return k>=1?2:1-Math.pow(1-k,2);
     }
     function draw(now){
       size(); gl.viewport(0,0,cv.width,cv.height);
       gl.uniform2f(uR,cv.width,cv.height); gl.uniform1f(uDPR,dpr);
-      var off=still.matches?0:BG.S*(((now-t0)/1000/BG.cellSeconds)%1);
+      var off=still.matches?0:BG.S*((((now-t0)/1000/BG.cellSeconds)+rush(now))%1);
       gl.uniform1f(uOFF,off); gl.uniform1f(uFRONT,front(now)); gl.uniform1f(uHF,hfade(now)); gl.drawArrays(gl.TRIANGLES,0,3);
       raf=still.matches?0:requestAnimationFrame(draw);
     }
