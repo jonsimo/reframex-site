@@ -161,7 +161,7 @@
   .btn[disabled],.btn[disabled]:hover{background:#4a3a14; color:#8a7440; box-shadow:none; cursor:default}
   .done{display:none}
   .val{flex:1 1 auto; min-width:0; font-size:14px; color:var(--amb); font-feature-settings:"tnum" 1;
-       height:38px; display:flex; align-items:center; padding:0 13px}
+       height:38px; line-height:38px; padding:0 13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}   /* a long name ends in an ellipsis */
   .box.ok form{display:none} .box.ok .done{display:flex}
   .foot{display:flex; justify-content:space-between; gap:16px; margin-top:16px; font-size:12px; letter-spacing:.04em;
         color:var(--dim); line-height:normal}
@@ -273,6 +273,11 @@
   }
   function intelMac(){ return ARCH.indexOf('x86')>=0; }
 
+  function testerName(key){                      // JSIKEY2.<payload>.<sig>: the payload's "t" is the tester's name
+    try{ var p=key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'); while(p.length%4) p+='=';
+      var t=JSON.parse(decodeURIComponent(escape(atob(p)))).t; return typeof t==='string'?t.trim().slice(0,60):''; }
+    catch(e){ return ''; }
+  }
   function mmddyyyy(sec){
     var d=new Date(sec*1000);
     return String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+'/'+d.getFullYear();
@@ -299,7 +304,8 @@
     if(!j||!j.url||j.url.indexOf('/download/')!==0) return say(SAY.fault,true);
     /* The key is accepted: the row turns into the plug-in's own wording (value in amber) and one Download
        button. The box keeps its height. */
-    until.textContent='Valid until '+mmddyyyy(j.until);
+    /* Jon 05:54: the row names the tester, from the key's own payload (not secret: it is part of the key text) */
+    until.textContent='Alpha Tester \u201C'+(testerName(key)||'Friend')+'\u201D Key';   // instead of "Valid until" (Jon 05:55)
     dl.href=j.url;
     k.value='';
     say(STAMP,false);
