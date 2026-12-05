@@ -143,7 +143,7 @@
     100%{opacity:1; transform:none}}
   @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .box>*,.frame.intro .ret{animation:none} }
   form,.done{display:flex; align-items:center; gap:14px}
-  .lab{flex:0 0 110px; font-size:14px; color:var(--cap)}
+  .lab{flex:0 0 74px;   /* was 110: the key field grows left so a whole XXXX key fits (Jon 07:57) */ font-size:14px; color:var(--cap)}
   input{flex:1 1 auto; min-width:0; height:38px; background:#040404; border:1px solid #333; border-radius:5px;
         padding:0 12px; color:var(--amb); caret-color:var(--amb); font:14px ui-monospace,"SF Mono",Menlo,monospace; outline:none}
   input::placeholder{color:#5d5d5d; font-family:Inter,-apple-system,system-ui,sans-serif}
