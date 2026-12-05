@@ -105,14 +105,13 @@
         color:var(--dim); line-height:normal}
   .msg{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .msg.bad{color:var(--red); letter-spacing:.01em}
-  .deskonly{display:none; text-align:center; font-size:14px; line-height:1.6; color:var(--txt)}
+  .deskonly{display:none; text-align:center; font-size:14px; line-height:1.6; color:var(--amb)}   /* Jon 01:14 amber; 01:16 normal case */
   @media (max-width:430px), (hover:none) and (pointer:coarse){
     .stack{top:max(18%, 72px); gap:32px}
     form,.done{display:none !important}
     .deskonly{display:block}
-    .box{padding:22px 20px 16px}
-    .foot{justify-content:center}
-    .foot .msg{display:none}
+    .box{padding:24px 20px}
+    .foot{display:none}                 /* Jon 01:14: no "invite only" (nor the version line) on phones */
   }
   @media (max-height:560px) and (min-width:431px){ .stack{top:96px} }
 </style>
@@ -140,7 +139,7 @@
       <span class="val" id="until"></span>
       <a class="btn" id="dl" href="#" download>Download</a>
     </div>
-    <p class="deskonly">Come back on your Mac to download the ReframeX alpha.</p>
+    <p class="deskonly">Visit site on desktop to download ReframeX</p>
     <div class="foot"><!-- #ver is filled by the Worker with "v<version> · " from the newest release (like Lazy's page) -->
       <span class="msg" id="msg"><span id="ver"></span>Apple Silicon Mac &middot; Premiere Pro 26.2+</span>
       <span class="inv">invite only</span>

@@ -1,0 +1,60 @@
+# Deploys the reframex-download Worker (page + /check + /download + /update) on every push to main.
+# Copyright (c) 2026 Jon Simo Inc. All rights reserved.
+#
+# Nothing secret lives in this repo. The workflow builds worker/wrangler.toml from wrangler.toml.example using:
+#   repo SECRETS    CLOUDFLARE_API_TOKEN (Workers deploy token, made by Jon), CLOUDFLARE_ACCOUNT_ID
+#   repo VARIABLES  KEY_PUBLIC_HEX (Jon's key, public half), REVOKED, BUILD_ENDS, RELEASE_TAG   (all optional)
+# The Worker's own secrets (DOWNLOAD_SECRET, GITHUB_TOKEN) stay on Cloudflare; a deploy never touches them.
+# Until the two repo secrets exist, the deploy step is skipped (the tests still run).
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        working-directory: worker
+        run: node --test test/unit.test.mjs
+      - name: Secret scan (the repo is public)
+        run: node worker/scripts/secret-scan.mjs
+      - name: Build wrangler.toml from the example
+        id: cfg
+        working-directory: worker
+        env:
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          KEY_PUBLIC_HEX: ${{ vars.KEY_PUBLIC_HEX }}
+          REVOKED: ${{ vars.REVOKED }}
+          BUILD_ENDS: ${{ vars.BUILD_ENDS }}
+          RELEASE_TAG: ${{ vars.RELEASE_TAG }}
+        run: node scripts/make-wrangler-toml.mjs
+      - name: Pre-deploy check
+        if: steps.cfg.outputs.ready == 'yes'
+        working-directory: worker
+        run: node scripts/predeploy-check.mjs
+      - name: Deploy to Cloudflare
+        if: steps.cfg.outputs.ready == 'yes'
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.123.0 deploy
+      - name: Check the live site
+        if: steps.cfg.outputs.ready == 'yes'
+        run: |
+          sleep 5
+          code=$(curl -s -o /dev/null -w "%{http_code}" https://reframex.jonsimo.com/)
+          echo "reframex.jonsimo.com answered $code"
+          test "$code" = 200
