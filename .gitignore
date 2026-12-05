@@ -1,0 +1,10 @@
+# Real ids live only here, never in git (the repo is public)
+worker/wrangler.toml
+worker/wrangler.e2e.toml
+worker/.dev.vars
+.dev.vars
+.env*
+*.pem
+.wrangler/
+node_modules/
+.DS_Store

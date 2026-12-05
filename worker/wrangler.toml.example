@@ -1,0 +1,55 @@
+# reframex-download: the Worker behind reframex.jonsimo.com (page + /check + /download).
+# Copy to wrangler.toml (gitignored) and fill in the <…> values. `node scripts/predeploy-check.mjs` refuses to pass
+# while any <…> is left, an id looks wrong, or a test-only setting is on.
+#
+# Secrets are NOT in this file. Jon sets them himself:
+#   DOWNLOAD_SECRET  signs the 15-minute download links
+#   GITHUB_TOKEN     read-only fine-grained token for jonsimo/alpha-tracker-releases (Contents: read)
+
+name = "reframex-download"
+main = "src/index.js"
+compatibility_date = "2026-08-01"   # Jon's wrangler 4.123.0 refuses newer dates
+account_id = "<ACCOUNT_ID>"
+workers_dev = false
+
+# The custom domain: deploy creates the DNS record in the jonsimo.com zone itself.
+routes = [{ pattern = "reframex.jonsimo.com", custom_domain = true }]
+
+[assets]
+directory = "../site"
+binding = "ASSETS"
+run_worker_first = true             # every response, page included, goes through the Worker for its headers
+
+[observability]
+enabled = false                     # no request logs: no keys, no IPs
+
+# Per-IP limits (Cloudflare's rate-limit binding). namespace_id is any number unique in the account.
+[[ratelimits]]
+name = "CHECK_LIMIT"
+namespace_id = "36001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "DOWNLOAD_LIMIT"
+namespace_id = "36002"
+simple = { limit = 20, period = 60 }
+
+# The installed plug-in asks once per Premiere session: generous, but present.
+[[ratelimits]]
+name = "UPDATE_LIMIT"
+namespace_id = "36003"
+simple = { limit = 30, period = 60 }
+
+[vars]
+# Jon's key, public half: the same 130 hex as JSI_ALPHA_PUBLIC_KEY_HEX in the plug-in's packaging.local.env.
+# Not a secret. Until it is set, /check answers 503 "not configured".
+KEY_PUBLIC_HEX = "<130 HEX: 04 + X + Y>"
+# Key ids switched off before their end date, comma separated. Redeploy after editing.
+REVOKED = ""
+# The build's end (seconds since 1970, UTC): no download after it. 0 = only each key's own end date counts.
+BUILD_ENDS = "0"
+# The builds: Jon's private repo shared with Lazy Editor Helper. ReframeX releases are tagged rfx-v<version>-b<build>
+# (the .pkg + manifest.json); the newest = highest build among non-pre-release rfx- tags. GitHub's "Latest" is ignored.
+RELEASE_REPO = "jonsimo/alpha-tracker-releases"
+# Empty = the newest rfx- build. An rfx- tag (e.g. "rfx-v0.1.0-b26120601") pins that build: the way to roll back.
+RELEASE_TAG = ""

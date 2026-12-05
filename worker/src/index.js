@@ -1,0 +1,211 @@
+// Copyright (c) 2026 Jon Simo Inc. All rights reserved.
+// reframex-download: the Cloudflare Worker behind reframex.jonsimo.com.
+//
+// It does three things, like Lazy Editor Helper's gatekeeper page does for lazy.jonsimo.com:
+//   GET  /, /reframex-logo.png, …   the page (static assets in ../site), with strict security headers
+//   POST /check            {"key":"JSIKEY2...."}
+//                          200 {"ok":true,"url":"/download/<ticket>","version":"…","until":<key end, seconds>}
+//                          403 {"error":"not authorised"}   every refused key: bad signature, expired, revoked, ended
+//                          400 {"error":"bad request"} · 405 · 429 {"error":"slow down"} · 503 {"error":"not configured"}
+//                          503 {"error":"no build"} when nothing is published yet
+//   POST /update           {"key":"JSIKEY2....","version":"0.1","build":26120601}   (the installed plug-in asks)
+//                          200 {"latest":"0.2","build":26120801,"notes":"…","url":"/download/<ticket>","sha256":"…"}
+//                          200 {"latest":null} when nothing is newer · 403 / 400 / 429 / 503 as /check
+//   GET  /download/<ticket> streams the ONE notarized .pkg (the same file for every valid key) from the PRIVATE
+//                          GitHub release, using a read-only token held as a Worker secret. The browser never sees
+//                          where the file lives or the token.
+//
+// Builds: one GitHub release per build in RELEASE_REPO, the .pkg + manifest.json; newest = GitHub's "latest"
+// release, or the RELEASE_TAG var to pin / roll back. See releases.js.
+//
+// It does NOT activate the key. Activation (one Mac per key) happens in the plug-in, against main's Worker
+// reframex-activation. Here a key only has to be signed by Jon's key, not expired, not revoked, and the build not ended.
+//
+// Nothing is logged: no key, no name, no IP. (observability is off in wrangler.toml; there is no console.* here.)
+// The IP is used only as the rate limiter's counter key, inside Cloudflare's own rate-limit binding.
+
+import { readKey, keyIsUsable } from "./key.js";
+import { makeTicket, readTicket } from "./ticket.js";
+import { latestRelease, fetchAsset } from "./releases.js";
+
+const MAX_BODY = 4096;
+
+const SECURITY = {
+  "content-security-policy":
+    "default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; " +
+    "connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "x-robots-tag": "noindex, nofollow",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+  "strict-transport-security": "max-age=31536000",
+};
+
+function withSecurity(res, extra = {}) {
+  const h = new Headers(res.headers);
+  for (const [k, v] of Object.entries(SECURITY)) h.set(k, v);
+  for (const [k, v] of Object.entries(extra)) h.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
+
+function json(status, body) {
+  return withSecurity(new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  }));
+}
+
+// A small page for a browser that lands on a dead /download link. Words are DRAFTS for Jon.
+function deadLinkPage(status) {
+  const html = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>ReframeX</title>' +
+    '<body style="margin:0;background:#0c0c0c;color:#d6d6d6;font:15px/1.5 -apple-system,system-ui,sans-serif;' +
+    'display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center">' +
+    '<p>This download link has expired.<br><a href="/" style="color:#ffa60c">Enter your Token Key again</a></p>';
+  return withSecurity(new Response(html, {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  }));
+}
+
+function now() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function configured(env) {
+  return /^04[0-9a-fA-F]{128}$/.test(env.KEY_PUBLIC_HEX || "") &&
+    typeof env.DOWNLOAD_SECRET === "string" && env.DOWNLOAD_SECRET.length >= 32 &&
+    typeof env.GITHUB_TOKEN === "string" && env.GITHUB_TOKEN.length > 0 &&
+    /^[\w.-]+\/[\w.-]+$/.test(env.RELEASE_REPO || "");
+}
+
+async function limited(binding, request) {
+  if (!binding || typeof binding.limit !== "function") return false; // no binding (unit tests): no limit
+  const ip = request.headers.get("cf-connecting-ip") || "local";
+  try {
+    const { success } = await binding.limit({ key: ip });
+    return !success;
+  } catch {
+    return false; // the limiter failing must not lock everyone out
+  }
+}
+
+async function readJsonBody(request) {
+  const type = request.headers.get("content-type") || "";
+  if (!type.toLowerCase().startsWith("application/json")) return null;
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > MAX_BODY) return null;
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return null;
+  }
+  if (text.length > MAX_BODY) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+async function goodKey(body, env, t) {
+  if (!body || typeof body.key !== "string" || !body.key.trim()) return { status: 400 };
+  const key = await readKey(body.key, env.KEY_PUBLIC_HEX);
+  if (!keyIsUsable(key, t, env)) return { status: 403 };
+  return { key };
+}
+
+async function release(env) {
+  try {
+    return await latestRelease(env);
+  } catch {
+    return null;
+  }
+}
+
+export async function check(request, env, t = now()) {
+  if (request.method !== "POST") return json(405, { error: "method not allowed" });
+  if (await limited(env.CHECK_LIMIT, request)) return json(429, { error: "slow down" });
+  if (!configured(env)) return json(503, { error: "not configured" });
+  const g = await goodKey(await readJsonBody(request), env, t);
+  if (g.status === 400) return json(400, { error: "bad request" });
+  if (g.status === 403) return json(403, { error: "not authorised" });
+  const rel = await release(env);
+  if (!rel) return json(503, { error: "no build" });
+  const ticket = await makeTicket(env.DOWNLOAD_SECRET, g.key.k, t, { t: rel.tag, a: rel.manifest.asset });
+  return json(200, { ok: true, url: "/download/" + ticket, version: rel.manifest.version, build: rel.manifest.build,
+                     until: g.key.e });
+}
+
+// The installed plug-in asks this (main's update-contract.md). Same key rules as /check.
+export async function update(request, env, t = now()) {
+  if (request.method !== "POST") return json(405, { error: "method not allowed" });
+  if (await limited(env.UPDATE_LIMIT, request)) return json(429, { error: "slow down" });
+  if (!configured(env)) return json(503, { error: "not configured" });
+  const body = await readJsonBody(request);
+  const g = await goodKey(body, env, t);
+  if (g.status === 400 || !Number.isSafeInteger(body.build) || body.build < 0) return json(400, { error: "bad request" });
+  if (g.status === 403) return json(403, { error: "not authorised" });
+  const rel = await release(env);
+  if (!rel || rel.manifest.build <= body.build) return json(200, { latest: null });
+  const m = rel.manifest;
+  const ticket = await makeTicket(env.DOWNLOAD_SECRET, g.key.k, t, { t: rel.tag, a: m.asset });
+  return json(200, { latest: m.version, build: m.build, notes: m.notes, url: "/download/" + ticket, sha256: m.sha256 });
+}
+
+export async function download(request, env, ticket, t = now()) {
+  if (request.method !== "GET") return json(405, { error: "method not allowed" });
+  if (await limited(env.DOWNLOAD_LIMIT, request)) return deadLinkPage(429);
+  if (!configured(env)) return deadLinkPage(503);
+  const tk = await readTicket(env.DOWNLOAD_SECRET, ticket, t);
+  // REVOKED is checked again here, so revoking a key also kills a link already handed out.
+  if (!tk || !keyIsUsable({ k: tk.k, e: Number.MAX_SAFE_INTEGER }, t, env)) return deadLinkPage(403);
+  let up;
+  try {
+    up = await fetchAsset(env, tk.t, tk.a);
+  } catch {
+    up = null;
+  }
+  if (!up) return json(502, { error: "download unavailable" });
+  const h = {
+    "content-type": "application/octet-stream",
+    "content-disposition": `attachment; filename="${tk.a}"`,
+    "cache-control": "no-store",
+  };
+  const len = up.headers.get("content-length");
+  if (len) h["content-length"] = len;
+  return withSecurity(new Response(up.body, { status: 200, headers: h }));
+}
+
+// The version line under the key box ("v0.2.1 · Apple Silicon Mac · …") follows the newest release by itself, like
+// Lazy Editor Helper's page: the Worker writes it into the page as it serves it (the release lookup is cached 60 s).
+// No release, no token, or GitHub down: the line simply goes without a version. The page never fails over it.
+async function withVersion(res, env) {
+  if (typeof HTMLRewriter === "undefined" || !env.GITHUB_TOKEN || !env.RELEASE_REPO) return res;
+  let v = null;
+  try {
+    const rel = await latestRelease(env);
+    v = rel && rel.manifest && rel.manifest.version;
+  } catch {
+    v = null;
+  }
+  if (typeof v !== "string" || !/^[0-9A-Za-z.+-]{1,32}$/.test(v)) return res;
+  return new HTMLRewriter().on("#ver", { element(e) { e.setInnerContent(`v${v} \u00b7 `); } }).transform(res);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/check") return check(request, env);
+    if (url.pathname === "/update") return update(request, env);
+    if (url.pathname.startsWith("/download/")) return download(request, env, url.pathname.slice("/download/".length));
+    if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method not allowed" });
+    if (!env.ASSETS) return json(404, { error: "not found" });
+    let res = await env.ASSETS.fetch(request);
+    const isHtml = (res.headers.get("content-type") || "").includes("text/html");
+    if (isHtml) res = await withVersion(res, env);
+    return withSecurity(res, isHtml ? { "cache-control": "no-store" } : {});
+  },
+};
