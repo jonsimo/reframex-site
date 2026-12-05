@@ -70,7 +70,7 @@
      0.95 s  the sphere slides out of the rule and spins 1.25 turns in 3D, settling exactly into the logo (WebGL)
      1.45 s  SIMO PLUGINS slides right behind a soft gradient mask that sweeps left to right
      1.50 s  the grid: verticals shoot out of the vanishing point; the floor rushes in and eases into its drift (bg script)
-     2.60 s  the key box fades up; its corners settle in from slightly wide */
+     2.55 s  the key box: corners frame out from its centre, box opens from its middle (below) */
   html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img,html.intro-wait .sph{opacity:0}
   .logo.intro .w-reframe,.logo.intro .w-x{animation:flick .55s step-end .25s both}
   .logo.intro .rule{animation:ruleOpen .45s cubic-bezier(.65,0,.35,1) .75s both}
@@ -121,12 +121,25 @@
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
   /* the key box (see THE ENTRANCE above): revealed from its middle outwards, then its contents and corners flicker on */
+  /* the key box (Jon 04:23 "lacklustre"): it speaks the logo's language. The four corners flicker on together at the
+     box's centre and spread out to frame it, past their spot and back, blinking once as they lock (a viewfinder
+     finding its shot). Behind them the box opens from its middle with soft graduated edges, like SIMO PLUGINS. */
   html.intro-wait .box,html.intro-wait .ret{opacity:0}
-  .frame.intro .box{animation:fadeUp .7s cubic-bezier(.16,1,.3,1) 2.6s backwards}
-  .frame.intro .ret{animation:retSettle .9s cubic-bezier(.16,1,.3,1) 2.6s both}
+  .frame.intro .ret{animation:retFrame 1.15s step-end 2.55s both}
+  .frame.intro .box{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);
+       mask-image:linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);
+       -webkit-mask-position:50% 0; mask-position:50% 0; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+       animation:boxOpen .85s cubic-bezier(.16,1,.3,1) 2.78s both}
   .ret.tl{--sx:-1; --sy:-1} .ret.tr{--sx:1; --sy:-1} .ret.bl{--sx:-1; --sy:1} .ret.br{--sx:1; --sy:1}
-  @keyframes fadeUp{from{opacity:0} to{opacity:1}}
-  @keyframes retSettle{from{opacity:0; transform:translate(calc(var(--sx)*var(--wide)),calc(var(--sy)*var(--wide)))} to{opacity:1; transform:none}}
+  /* at 200% the mask's soft ends sit outside the box, so the box ends fully shown */
+  @keyframes boxOpen{from{-webkit-mask-size:0% 100%; mask-size:0% 100%} to{-webkit-mask-size:200% 100%; mask-size:200% 100%}}
+  @keyframes retFrame{
+    0%{opacity:0; transform:translate(calc(var(--sx)*var(--cx)*-1),calc(var(--sy)*var(--cy)*-1))}
+    5%{opacity:1} 10%{opacity:.15}
+    15%{opacity:1; transform:translate(calc(var(--sx)*var(--cx)*-1),calc(var(--sy)*var(--cy)*-1)); animation-timing-function:cubic-bezier(.16,1,.3,1)}
+    68%{transform:translate(calc(var(--sx)*var(--wide)),calc(var(--sy)*var(--wide))); animation-timing-function:cubic-bezier(.45,0,.2,1)}
+    88%{opacity:1; transform:none} 91%{opacity:.25} 95%{opacity:1}
+    100%{opacity:1; transform:none}}
   @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .box>*,.frame.intro .ret{animation:none} }
   form,.done{display:flex; align-items:center; gap:14px}
   .lab{flex:0 0 110px; font-size:14px; color:var(--cap)}
@@ -210,13 +223,13 @@
     document.documentElement.classList.remove('intro-wait');
     window.__rfxGrid=performance.now()+1500;                      // the grid builds itself from 1.5 s (background script)
     window.__rfxSpin=performance.now()+950; dispatchEvent(new Event('rfx-spin'));   // the sphere spins out at 0.95 s
-    var NAMES=/^(flick|ruleOpen|outL|gradIn|fadeUp|retSettle)$/;
+    var NAMES=/^(flick|ruleOpen|outL|gradIn|boxOpen|retFrame)$/;
     function done(){ box.classList.remove('intro'); removeEventListener('pointerdown',skip,true); removeEventListener('keydown',skip,true); }
     function skip(){                                              // any click or key: jump to the end
       if(document.getAnimations) document.getAnimations().forEach(function(a){ try{ if(NAMES.test(a.animationName||'')) a.finish(); }catch(e){} });
       window.__rfxGrid=performance.now()-10000; dispatchEvent(new Event('rfx-skip')); done(); }
     addEventListener('pointerdown',skip,true); addEventListener('keydown',skip,true);
-    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retSettle'){ done(); box.removeEventListener('animationend',e); } }); }
+    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retFrame'){ done(); box.removeEventListener('animationend',e); } }); }
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
 })();
 /* ── THE KEY BOX ───────────────────────────────────────────────────────────────────────────────────────────
