@@ -18,6 +18,7 @@
 <meta property="og:image:alt" content="ReframeX">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://reframex.jonsimo.com/og.jpg?v=1">
+<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },2500);</script>
 <style>
   /* Copyright (c) 2026 Jon Simo Inc. All rights reserved.
      Layout and values: Jon's target (reframex_website_mock.png, 2026-12-04 22:20), which is the manager's layout-A
@@ -68,7 +69,9 @@
   .sph.live canvas{opacity:1} .sph.live svg{opacity:0}
   .sph.fading canvas{opacity:0; transition:opacity .2s cubic-bezier(.4,0,.2,1)}
   .sph.grabbing{cursor:grabbing}
-  .box{position:relative; width:var(--w); background:#0b0b0b; border:1px solid #2a2a2a; border-radius:10px;
+  .frame{position:relative; width:var(--w); --wide:12px}
+  @media (max-width:430px){ .frame{--wide:5px} }        /* phones: land only a little wide, so the corners stay on screen */
+  .box{position:relative; width:100%; background:#0b0b0b; border:1px solid #2a2a2a; border-radius:10px;
        padding:26px 28px 20px}
   .ret{position:absolute; width:26px; height:26px; border:0 solid var(--amb); pointer-events:none}
   .ret.tl{left:-18px; top:-18px; border-width:2px 0 0 2px} .ret.tr{right:-18px; top:-18px; border-width:2px 2px 0 0}
@@ -77,13 +80,33 @@
   /* Hover (or keyboard focus) on the box: the four corners flicker like a sight locking on and ease in tighter
      (Jon 00:24). Leaving eases them back out. Reduced motion: they still move in, without the flicker. */
   .ret{transition:transform .38s cubic-bezier(.22,1,.36,1)}
-  .box:hover .ret,.box:focus-within .ret{animation:retLock .42s step-end 1}
-  .box:hover .ret.tl,.box:focus-within .ret.tl{transform:translate(8px,8px)}
-  .box:hover .ret.tr,.box:focus-within .ret.tr{transform:translate(-8px,8px)}
-  .box:hover .ret.bl,.box:focus-within .ret.bl{transform:translate(8px,-8px)}
-  .box:hover .ret.br,.box:focus-within .ret.br{transform:translate(-8px,-8px)}
+  .frame:hover .ret,.frame:focus-within .ret{animation:retLock .42s step-end 1}
+  .frame:hover .ret.tl,.frame:focus-within .ret.tl{transform:translate(8px,8px)}
+  .frame:hover .ret.tr,.frame:focus-within .ret.tr{transform:translate(-8px,8px)}
+  .frame:hover .ret.bl,.frame:focus-within .ret.bl{transform:translate(8px,-8px)}
+  .frame:hover .ret.br,.frame:focus-within .ret.br{transform:translate(-8px,-8px)}
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
-  @media (prefers-reduced-motion:reduce){ .box:hover .ret,.box:focus-within .ret{animation:none} }
+  @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
+  /* THE ENTRANCE (Jon 01:18), desktop key box and phone note alike, once on load:
+     1. the box irises open from its centre (0-0.6 s);
+     2. the four corners fly out from the centre with it and land a little WIDER than normal (12 px out);
+     3. they flicker there, like a sight finding focus (0.6-1.0 s);
+     4. they tighten to their normal place (1.0-1.35 s) and flash on landing (1.35-1.6 s).
+     --cx / --cy (half the box size) are set by the script before the class goes on. Reduced motion: no entrance. */
+  html.intro-wait .box{clip-path:circle(0% at 50% 50%)} html.intro-wait .ret{opacity:0}
+  .frame.intro .box{animation:irisOpen .62s cubic-bezier(.22,1,.36,1) .12s backwards}
+  .frame.intro .ret{animation:retIn 1.48s linear .12s both, retFlash .26s linear 1.48s both}
+  .frame.intro .ret.tl{--sx:1;  --sy:1}  .frame.intro .ret.tr{--sx:-1; --sy:1}
+  .frame.intro .ret.bl{--sx:1;  --sy:-1} .frame.intro .ret.br{--sx:-1; --sy:-1}
+  @keyframes irisOpen{from{clip-path:circle(0% at 50% 50%)} to{clip-path:circle(75% at 50% 50%)}}
+  @keyframes retIn{
+    0%  {opacity:0; transform:translate(calc(var(--sx)*var(--cx)),calc(var(--sy)*var(--cy))) scale(.3); animation-timing-function:cubic-bezier(.22,1,.36,1)}
+    40% {opacity:1; transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))) scale(1)}
+    46% {opacity:.15} 51% {opacity:1} 56% {opacity:.3} 60% {opacity:1} 64% {opacity:.5} 67% {opacity:1}
+    67.6%{transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))); animation-timing-function:cubic-bezier(.65,0,.35,1)}
+    100%{opacity:1; transform:translate(0,0)}}
+  @keyframes retFlash{0%{border-color:var(--amb)} 25%{border-color:#fff1cf} 100%{border-color:var(--amb)}}
+  @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .ret{animation:none} }
   form,.done{display:flex; align-items:center; gap:14px}
   .lab{flex:0 0 110px; font-size:14px; color:var(--cap)}
   input{flex:1 1 auto; min-width:0; height:38px; background:#040404; border:1px solid #333; border-radius:5px;
@@ -114,10 +137,16 @@
     .foot{display:none}                 /* Jon 01:14: no "invite only" (nor the version line) on phones */
   }
   @media (max-height:560px) and (min-width:431px){ .stack{top:96px} }
+  /* The amber cursor (Jon 01:19), mouse/trackpad only: the system cursor is hidden and #cur draws a small amber
+     reticle with a few fading ghost echoes behind it. Touch screens and keyboard users keep everything as it was. */
+  html.cc, html.cc *{cursor:none !important}
+  #cur{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:50; display:none}
+  html.cc #cur{display:block}
 </style>
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="cur" aria-hidden="true"></canvas>
 <a class="home" href="https://jonsimo.com/">&larr; jonsimo.com</a>
 <main class="stack">
   <h1 class="logo">
@@ -127,8 +156,9 @@
       <canvas></canvas>
     </span>
   </h1>
+  <div class="frame" id="frame">
+  <span class="ret tl"></span><span class="ret tr"></span><span class="ret bl"></span><span class="ret br"></span>
   <section class="box" id="box">
-    <span class="ret tl"></span><span class="ret tr"></span><span class="ret bl"></span><span class="ret br"></span>
     <form id="f" autocomplete="off" novalidate>
       <label class="lab" for="k">Token Key</label>
       <input id="k" name="k" placeholder="input key here" spellcheck="false" autocapitalize="off" autocorrect="off">
@@ -145,9 +175,19 @@
       <span class="inv">invite only</span>
     </div>
   </section>
+  </div>
 </main>
 
 <script>
+/* The entrance: set the corners' start offsets (half the box) and start it once. */
+(function(){
+  var box=document.getElementById('frame'); if(!box) return;
+  function go(){ var r=box.getBoundingClientRect();
+    box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
+    box.classList.add('intro'); document.documentElement.classList.remove('intro-wait');
+    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retFlash'){ box.classList.remove('intro'); box.removeEventListener('animationend',e); } }); }
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
+})();
 /* ── THE KEY BOX ───────────────────────────────────────────────────────────────────────────────────────────
    The key goes to /check in a POST body, never in the URL. The Worker answers with a 15-minute /download link
    for the one installer. Every refused key gets the same 403 and the same sentence (no hint whether a key
@@ -453,6 +493,65 @@
   el.addEventListener('pointerup',release); el.addEventListener('pointercancel',release);
   el.addEventListener('lostpointercapture',release);
   addEventListener('resize',function(){ if(phase!=='rest') draw(); });
+})();
+
+/* ── THE AMBER CURSOR (Jon 01:19: "a cool amber cursor with subtle ghost echoes") ─────────────────────────────────
+   A small amber reticle (four corner ticks + a centre dot), the page's own motif. Behind it, 5 ghost echoes each
+   chase the one before (so they string out along fast moves and collapse when you stop), fading from 22 % to 4 %.
+   Over a link or button the ticks open out; over the key field it becomes a thin amber text bar; over the sphere the
+   ticks open wider (grab). Only with a mouse or trackpad; reduced motion keeps the cursor but drops the echoes.
+   Draws only while something moves, then sleeps. */
+(function(){
+  var fine=matchMedia('(hover: hover) and (pointer: fine)');
+  if(!fine.matches) return;
+  var cv=document.getElementById('cur'), cx=cv.getContext('2d'); if(!cx) return;
+  var still=matchMedia('(prefers-reduced-motion: reduce)');
+  var N=5, P=[], mx=-99, my=-99, on=false, mode='', open=0, raf=0, dpr=1;
+  for(var i=0;i<=N;i++) P.push({x:-99,y:-99});
+  function size(){ dpr=Math.min(window.devicePixelRatio||1,2); cv.width=Math.round(innerWidth*dpr); cv.height=Math.round(innerHeight*dpr); }
+  size(); addEventListener('resize',function(){ size(); kick(); });
+  document.documentElement.classList.add('cc');
+  function modeAt(el){
+    if(!el||!el.closest) return '';
+    if(el.closest('input,textarea')) return 'text';
+    if(el.closest('.sph')) return 'grab';
+    if(el.closest('a,button,label')) return 'link';
+    return '';
+  }
+  addEventListener('pointermove',function(e){ if(e.pointerType&&e.pointerType!=='mouse') return;
+    mx=e.clientX; my=e.clientY; if(!on){ on=true; for(var i=0;i<=N;i++){ P[i].x=mx; P[i].y=my; } }
+    mode=modeAt(e.target); kick(); },{passive:true});
+  document.addEventListener('pointerleave',function(){ on=false; kick(); });
+  addEventListener('blur',function(){ on=false; kick(); });
+  var AMB='255,166,12';
+  function reticle(x,y,s,a,m,edge){
+    // edge: the live cursor gets a thin near-black outline first, so it still reads over the amber button
+    if(edge){ reticle(x,y,s,.85,m,false,'10,10,10',3.6); }
+    var col=arguments[6]||AMB, lw=arguments[7]||1.5;
+    cx.strokeStyle='rgba('+col+','+a+')'; cx.fillStyle='rgba('+col+','+a+')'; cx.lineWidth=lw*dpr;
+    if(m==='text'){ var bw=lw*dpr; cx.fillRect(x-bw/2,y-9*dpr-(lw-1.5)*dpr,bw,18*dpr+2*(lw-1.5)*dpr); return; }
+    var r=(5+s)*dpr, t=4*dpr; cx.beginPath();
+    cx.moveTo(x-r,y-r+t); cx.lineTo(x-r,y-r); cx.lineTo(x-r+t,y-r);
+    cx.moveTo(x+r-t,y-r); cx.lineTo(x+r,y-r); cx.lineTo(x+r,y-r+t);
+    cx.moveTo(x-r,y+r-t); cx.lineTo(x-r,y+r); cx.lineTo(x-r+t,y+r);
+    cx.moveTo(x+r-t,y+r); cx.lineTo(x+r,y+r); cx.lineTo(x+r,y+r-t);
+    cx.stroke();
+    cx.beginPath(); cx.arc(x,y,(1.4+(lw-1.5)/2)*dpr,0,6.2832); cx.fill();
+  }
+  function frame(){
+    raf=0; cx.clearRect(0,0,cv.width,cv.height);
+    var target=mode==='grab'?7:mode==='link'?4:0; open+=(target-open)*.3;
+    P[0].x=mx; P[0].y=my;
+    var moving=Math.abs(target-open)>.05;
+    for(var i=1;i<=N;i++){ P[i].x+=(P[i-1].x-P[i].x)*.42; P[i].y+=(P[i-1].y-P[i].y)*.42;
+      if(Math.abs(P[i].x-P[0].x)+Math.abs(P[i].y-P[0].y)>.3) moving=true; }
+    if(on){
+      if(!still.matches) for(i=N;i>=1;i--){ var a=.22*(1-(i-1)/N)+.0; reticle(P[i].x*dpr,P[i].y*dpr,open,a*.85,mode); }
+      reticle(mx*dpr,my*dpr,open,1,mode,true);
+    }
+    if(on&&moving) raf=requestAnimationFrame(frame);
+  }
+  function kick(){ if(!raf) raf=requestAnimationFrame(frame); }
 })();
 </script>
 </body>
