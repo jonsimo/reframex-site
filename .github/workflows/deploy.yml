@@ -53,6 +53,11 @@ jobs:
         # strip stray spaces / line breaks a paste can add to the token
         run: |
           export CLOUDFLARE_API_TOKEN="$(printf %s "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          # shape check only (never prints the value): a Cloudflare API token is ~40 letters, digits, - and _
+          if ! printf %s "$CLOUDFLARE_API_TOKEN" | grep -Eq '^[A-Za-z0-9_-]{30,80}$'; then
+            echo "::error::CLOUDFLARE_API_TOKEN doesn't look like a Cloudflare API token (${#CLOUDFLARE_API_TOKEN} characters). Re-set it from the token's Copy button."
+            exit 1
+          fi
           npx --yes wrangler@4.123.0 deploy
       - name: Check the live site
         if: steps.cfg.outputs.ready == 'yes'
