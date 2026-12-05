@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="ReframeX">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://reframex.jonsimo.com/og.jpg?v=1">
-<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },4500);</script>
+<script>document.documentElement.classList.add('intro-wait'); setTimeout(function(){ document.documentElement.classList.remove('intro-wait'); },6000);</script>
 <style>
   /* Copyright (c) 2026 Jon Simo Inc. All rights reserved.
      Layout and values: Jon's target (reframex_website_mock.png, 2026-12-04 22:20), which is the manager's layout-A
@@ -114,26 +114,39 @@
   .frame:hover .ret.br,.frame:focus-within .ret.br{transform:translate(-8px,-8px)}
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
-  /* THE ENTRANCE (Jon 01:18), desktop key box and phone note alike, once on load:
-     1. the box irises open from its centre (0-1.1 s);
-     2. the four corners fly out from the centre with it and land a little WIDER than normal (12 px out);
-     3. they flicker there, like a sight finding focus (1.1-1.9 s);
-     4. they tighten to their normal place (1.9-2.75 s) and flash on landing (2.75-3.15 s).
-     --cx / --cy (half the box size) are set by the script before the class goes on. Reduced motion: no entrance. */
-  html.intro-wait .box{clip-path:circle(0% at 50% 50%)} html.intro-wait .ret{opacity:0}
-  .frame.intro .box{animation:irisOpen 1.1s cubic-bezier(.22,1,.36,1) .7s backwards}      /* Jon 02:05: slower; starts after the logo */
-  .frame.intro .ret{animation:retIn 2.6s linear .7s both, retFlash .4s linear 3.3s both}
+  /* THE KEY BOX'S ENTRANCE (Jon 01:18; 02:20 "more computer digital retro", and 500 ms after the logo finishes):
+     a CRT switching on, all in hard steps, no smooth easing.
+     1. an amber scanline flashes across the middle of the box, stepping out from the centre (0-0.2 s);
+     2. the box steps open from that line to full height (0.2-0.5 s); the line blinks out;
+     3. the contents flicker on (0.5-0.8 s);
+     4. the four corners jump out from the centre in 4 steps and land wide, blink hard, step in to their place
+        and flash (0-1.3 s).
+     Starts at 2.25 s: the logo is done at 1.75 s. --cx / --cy are set by the script. Reduced motion: none of it. */
+  html.intro-wait .box{clip-path:inset(50% 50% 50% 50%)} html.intro-wait .ret{opacity:0}
+  .box::after{content:""; position:absolute; left:0; right:0; top:calc(50% - 1px); height:2px; background:var(--amb);
+              opacity:0; pointer-events:none}
+  .frame.intro .box{animation:crtOpen .5s linear 2.25s backwards}
+  .frame.intro .box::after{animation:crtLine .55s step-end 2.25s both}
+  .frame.intro .box>form,.frame.intro .box>.foot,.frame.intro .box>.deskonly{animation:bootFlicker .3s step-end 2.75s backwards}
+  .frame.intro .ret{animation:retDigital 1.3s linear 2.25s both}
   .frame.intro .ret.tl{--sx:1;  --sy:1}  .frame.intro .ret.tr{--sx:-1; --sy:1}
   .frame.intro .ret.bl{--sx:1;  --sy:-1} .frame.intro .ret.br{--sx:-1; --sy:-1}
-  @keyframes irisOpen{from{clip-path:circle(0% at 50% 50%)} to{clip-path:circle(75% at 50% 50%)}}
-  @keyframes retIn{
-    0%  {opacity:0; transform:translate(calc(var(--sx)*var(--cx)),calc(var(--sy)*var(--cy))) scale(.3); animation-timing-function:cubic-bezier(.22,1,.36,1)}
-    40% {opacity:1; transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))) scale(1)}
-    46% {opacity:.15} 51% {opacity:1} 56% {opacity:.3} 60% {opacity:1} 64% {opacity:.5} 67% {opacity:1}
-    67.6%{transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))); animation-timing-function:cubic-bezier(.65,0,.35,1)}
-    100%{opacity:1; transform:translate(0,0)}}
-  @keyframes retFlash{0%{border-color:var(--amb)} 25%{border-color:#fff1cf} 100%{border-color:var(--amb)}}
-  @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .ret{animation:none} }
+  @keyframes crtOpen{
+    0%  {clip-path:inset(calc(50% - 1px) 50% calc(50% - 1px) 50%); animation-timing-function:steps(6,end)}
+    40% {clip-path:inset(calc(50% - 1px) 0 calc(50% - 1px) 0);   animation-timing-function:steps(6,end)}
+    100%{clip-path:inset(0 0 0 0)}}
+  @keyframes crtLine{0%{opacity:0} 2%{opacity:1} 40%{opacity:1} 55%{opacity:0} 65%{opacity:.8} 75%{opacity:0} 100%{opacity:0}}
+  @keyframes bootFlicker{0%{opacity:0} 20%{opacity:1} 40%{opacity:.2} 60%{opacity:1} 75%{opacity:.4} 90%{opacity:1} 100%{opacity:1}}
+  @keyframes retDigital{
+    0%  {opacity:0; transform:translate(calc(var(--sx)*var(--cx)),calc(var(--sy)*var(--cy))); animation-timing-function:steps(4,end)}
+    3%  {opacity:1}
+    30% {opacity:1; transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))); animation-timing-function:step-end}
+    36% {opacity:0} 42% {opacity:1} 48% {opacity:0} 54% {opacity:1}
+    58% {opacity:1; transform:translate(calc(var(--sx)*-1*var(--wide)),calc(var(--sy)*-1*var(--wide))); animation-timing-function:steps(3,end)}
+    78% {transform:translate(0,0); border-color:var(--amb); animation-timing-function:step-end}
+    82% {border-color:#fff1cf} 90% {border-color:var(--amb)} 94% {border-color:#fff1cf}
+    100%{opacity:1; transform:translate(0,0); border-color:var(--amb)}}
+  @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .box::after,.frame.intro .box>*,.frame.intro .ret{animation:none} }
   form,.done{display:flex; align-items:center; gap:14px}
   .lab{flex:0 0 110px; font-size:14px; color:var(--cap)}
   input{flex:1 1 auto; min-width:0; height:38px; background:#040404; border:1px solid #333; border-radius:5px;
@@ -214,7 +227,7 @@
     box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
     box.classList.add('intro'); var lg=document.querySelector('.logo'); if(lg) lg.classList.add('intro');
     document.documentElement.classList.remove('intro-wait');
-    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retFlash'){ box.classList.remove('intro'); box.removeEventListener('animationend',e); } }); }
+    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retDigital'){ box.classList.remove('intro'); box.removeEventListener('animationend',e); } }); }
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
 })();
 /* ── THE KEY BOX ───────────────────────────────────────────────────────────────────────────────────────────
