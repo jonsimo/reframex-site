@@ -107,17 +107,16 @@
   .box{position:relative; width:100%; background:#0b0b0b; border:1px solid #2a2a2a; border-radius:10px;
        padding:26px 28px 20px}
   .ret{position:absolute; width:26px; height:26px; border:0 solid var(--amb); pointer-events:none}
-  .ret.tl{left:-18px; top:-18px; border-width:2px 0 0 2px} .ret.tr{right:-18px; top:-18px; border-width:2px 2px 0 0}
-  .ret.bl{left:-18px; bottom:-18px; border-width:0 0 2px 2px} .ret.br{right:-18px; bottom:-18px; border-width:0 2px 2px 0}
+  /* the corners hug the box (Jon 04:45): on its border, curved with its 10 px corners */
+  .ret.tl{left:-1px; top:-1px; border-width:2px 0 0 2px; border-top-left-radius:11px}
+  .ret.tr{right:-1px; top:-1px; border-width:2px 2px 0 0; border-top-right-radius:11px}
+  .ret.bl{left:-1px; bottom:-1px; border-width:0 0 2px 2px; border-bottom-left-radius:11px}
+  .ret.br{right:-1px; bottom:-1px; border-width:0 2px 2px 0; border-bottom-right-radius:11px}
   .noret .ret{display:none}
-  /* Hover (or keyboard focus) on the box: the four corners flicker like a sight locking on and ease in tighter
+  /* Hover (or keyboard focus) on the box: the four corners flicker like a sight locking on (they already hug the box, Jon 04:45)
      (Jon 00:24). Leaving eases them back out. Reduced motion: they still move in, without the flicker. */
   .ret{transition:transform .38s cubic-bezier(.22,1,.36,1)}
   .frame:hover .ret,.frame:focus-within .ret{animation:retLock .42s step-end 1}
-  .frame:hover .ret.tl,.frame:focus-within .ret.tl{transform:translate(8px,8px)}
-  .frame:hover .ret.tr,.frame:focus-within .ret.tr{transform:translate(-8px,8px)}
-  .frame:hover .ret.bl,.frame:focus-within .ret.bl{transform:translate(8px,-8px)}
-  .frame:hover .ret.br,.frame:focus-within .ret.br{transform:translate(-8px,-8px)}
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
   /* the key box (see THE ENTRANCE above): revealed from its middle outwards, then its contents and corners flicker on */
@@ -150,8 +149,8 @@
   .btn{flex:0 0 auto; height:38px; padding:0 20px; border:0; border-radius:5px; background:var(--amb); color:#0a0a0a;
        font:600 14px Inter,-apple-system,system-ui,sans-serif; display:inline-flex; align-items:center;
        white-space:nowrap; cursor:pointer; text-decoration:none}
-  .btn:hover{background:#e8960a} .btn:active{background:#cc8408}   /* Jon 00:27: hover goes darker amber */
-  .btn{transition:background-color .25s cubic-bezier(.4,0,.2,1)}
+  .btn:hover{background:#cc7a00} .btn:active{background:#a86400}   /* Jon 00:27 darker amber on hover; 04:45 made clearly visible */
+  .btn{transition:background-color .15s cubic-bezier(.4,0,.2,1)}
   .btn:focus-visible{outline:2px solid var(--amb); outline-offset:3px}
   .btn[disabled]{background:#4a3a14; color:#8a7440; cursor:default}
   .done{display:none}
@@ -218,7 +217,7 @@
 (function(){
   var box=document.getElementById('frame'); if(!box) return;
   function go(){ var r=box.getBoundingClientRect();
-    box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
+    box.style.setProperty('--cx',(r.width/2-12)+'px'); box.style.setProperty('--cy',(r.height/2-12)+'px');   // corner centre to box centre
     box.classList.add('intro'); var lg=document.querySelector('.logo'); if(lg) lg.classList.add('intro');
     document.documentElement.classList.remove('intro-wait');
     window.__rfxGrid=performance.now()+1500;                      // the grid builds itself from 1.5 s (background script)
