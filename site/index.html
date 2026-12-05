@@ -314,9 +314,9 @@
    To change the look, change BG only. */
 (function(){
   var BG={ horizon:.55, cellSeconds:5,   /* Jon 00:23 'too slow' (was 9; 2.6 was 'much too fast') */ linePx:1.5, base:9/255,   /* Jon 02:07: more contrast, less muddy blacks (was 12) */
-           amber:[1,166/255,12/255], alphaMax:.92, depthFall:.15, sideFall:1.15,   /* .86 in his file; a touch hotter for contrast (Jon 22:51) */
+           amber:[1,166/255,12/255], alphaMax:.92, depthFall:.32 /* Jon 02:32: fog starts sooner (was .15) */, sideFall:1.15,   /* .86 in his file; a touch hotter for contrast (Jon 22:51) */
            glow:{x:.504, y:.9235, sx:.504, sy:.166, rgb:[7.1/255,5.65/255,3.55/255]},   /* Jon 22:51: calmer lift near the bottom: half his file's +14/11/7 */
-           grain:1.6/255 /* per CSS pixel x device pixel ratio; Jon 00:23 'way too heavy' (was 3.6, his file's level) */, S:.3, minLinePx:1.25 /* device px */, glowAmt:.2, glowWidth:3.2 /* x the line's width */ };
+           grain:1.6/255 /* per CSS pixel x device pixel ratio; Jon 00:23 'way too heavy' (was 3.6, his file's level) */, S:.3, minLinePx:1.25 /* device px */, glowAmt:.2, glowWidth:3.2 /* x the line's width */, hot:.35 };
   var cv=document.getElementById('bg');
   var still=matchMedia('(prefers-reduced-motion: reduce)');
   var dpr=Math.min(window.devicePixelRatio||1,2);
@@ -327,7 +327,7 @@
   var FS=[
    'precision highp float;',
    'uniform vec2 R; uniform float OFF, DPR;',
-   'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW, GLOW, GSIG;',
+   'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW, GLOW, GSIG, HOT;',
    'uniform vec3 AMB, GRGB; uniform vec4 G;',
    'float I(float x,float wl){ float k=floor(x/S+.5); return k*wl+clamp(x-k*S,-.5*wl,.5*wl)+.5*wl; }',
    'float cover(float c,float fp,float wl){ return clamp((I(c+.5*fp,wl)-I(c-.5*fp,wl))/fp,0.,1.); }',
@@ -362,12 +362,17 @@
    '    float fh=fract((Z+OFF)/S+.5)-.5, fv=fract((px.x-VP)*Z/F/S+.5)-.5;',
    '    float dh=abs(fh)*lh, dv=abs(fv)*lv;',                             // px to the nearest horizontal / vertical line
    '    float sh=GSIG*max(wl*F/(Z*Z),.6*DPR), sv=GSIG*max(wl*F/Z,.6*DPR);',
-   '    float glw=max(exp(-dh*dh/(sh*sh))*smoothstep(8.,24.,lh), exp(-dv*dv/(sv*sv))*smoothstep(8.,24.,lv));',
-   // Jon 02:17 "did the fall off fog regress?": yes, overlapping halos lit up the far floor. The glow now lives only on
-   // the nearer floor and only where lines are well apart, so the distance fades to black as in his file.
-   '    glw*=smoothstep(.22,.75,T);',
-   '    col+=AMB*GLOW*a*glw;',
+   // Neon bloom (Jon 02:32 "more of a bloom so the lines look more neon and hot"): two halos, a tight bright one
+   // (1.6x the line width) and a wide soft one (5x), plus a white-hot core on the line itself. Only on the nearer floor
+   // and where lines are well apart, so the distance still fades to black (Jon 02:17).
+   '    float sh2=sh*.5, sv2=sv*.5, sh3=sh*1.6, sv3=sv*1.6;',
+   '    float cut=smoothstep(8.,24.,lh), cutv=smoothstep(8.,24.,lv);',
+   '    float bt=max(exp(-dh*dh/(sh2*sh2))*cut, exp(-dv*dv/(sv2*sv2))*cutv);',
+   '    float bw=max(exp(-dh*dh/(sh3*sh3))*cut, exp(-dv*dv/(sv3*sv3))*cutv);',
+   '    float near=smoothstep(.22,.8,T);',
+   '    col+=AMB*a*near*(GLOW*1.6*bt+GLOW*.75*bw);',
    '    col=mix(col,AMB,a*c);',
+   '    col+=vec3(1.,.86,.62)*HOT*a*near*c*c;',                        // white-hot core where the line is solid
    '  }',
    '  float n=(h12(px)+h12(px+71.3)+h12(px+143.9)-1.5)*2.;',               // ~N(0,1), zero mean
    '  col+=n*GRAIN*DPR;',
@@ -391,7 +396,7 @@
     var U=function(n){ return gl.getUniformLocation(pr,n); };
     gl.uniform1f(U('HZF'),BG.horizon); gl.uniform1f(U('LPX'),BG.linePx); gl.uniform1f(U('BASE'),BG.base);
     gl.uniform1f(U('AMAX'),BG.alphaMax); gl.uniform1f(U('DFALL'),BG.depthFall); gl.uniform1f(U('SFALL'),BG.sideFall);
-    gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx); gl.uniform1f(U('GLOW'),BG.glowAmt); gl.uniform1f(U('GSIG'),BG.glowWidth);
+    gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx); gl.uniform1f(U('GLOW'),BG.glowAmt); gl.uniform1f(U('GSIG'),BG.glowWidth); gl.uniform1f(U('HOT'),BG.hot);
     gl.uniform3fv(U('AMB'),BG.amber); gl.uniform3fv(U('GRGB'),BG.glow.rgb);
     gl.uniform4f(U('G'),BG.glow.x,BG.glow.y,BG.glow.sx,BG.glow.sy);
     var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), t0=performance.now(), raf=0;
