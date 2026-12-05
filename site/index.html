@@ -64,35 +64,19 @@
          /* a soft edge at the rule (Jon 02:17), ~20 px; it ends before the letters, so the logo at rest is untouched */
          -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 4.23%); mask-image:linear-gradient(90deg,transparent 0,#000 4.23%)}
   .words img{position:absolute; top:0; left:-25.3%; width:119.33%;   /* box runs 5% past the logo so the X's glow isn't cut */ height:auto; display:block}
-  /* THE OPENER (Jon 03:11 / 03:18): a neon sign powering on, about 4 s. Only flicker, slide and reveal.
-     0.25 s  REFRAME ignites (uneven stutter, lands overbright, cools)
-     0.70 s  the X hits: a short slide in, a hard overbright flash, one blink, cools to amber
-     1.00 s  the rule irises open from its middle, white-hot, cooling to amber
-     1.25 s  the sphere slides left out of the rule   1.40 s  SIMO PLUGINS slides right out of the rule
-     2.10 s  the grid builds from the horizon toward you (background script)
-     2.75 s  the key box: the four corners flicker on together at its centre and reframe out to its edges, lock with
-             a flash, and the box lights up with them; then its contents */
-  html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img,html.intro-wait .sph{opacity:0} .logo.intro .w-x{opacity:0}
-  .logo.intro .w-reframe{animation:ignite .85s step-end .25s both}
-  .logo.intro .w-x{animation:xHit .75s step-end .7s forwards}   /* forwards: before .7 s it stays hidden (opacity 0 above), then hits */
-  .logo.intro .rule{animation:ruleOpen .45s cubic-bezier(.16,1,.3,1) 1s both, ruleHot .8s cubic-bezier(.2,.6,.3,1) 1s both}
-  .logo.intro .sph{animation:slideL .85s cubic-bezier(.16,1,.3,1) 1.25s both}
-  .logo.intro .w-simo{animation:slideR .8s cubic-bezier(.16,1,.3,1) 1.4s both}
-  @keyframes ignite{
-    0%{opacity:0} 7%{opacity:.7} 12%{opacity:0} 20%{opacity:.9} 25%{opacity:.15}
-    31%{opacity:1; filter:brightness(1.9) drop-shadow(0 0 6px rgba(255,200,120,.75)); animation-timing-function:cubic-bezier(.2,.6,.3,1)}
-    100%{opacity:1; filter:brightness(1) drop-shadow(0 0 0 rgba(255,200,120,0))}}
-  @keyframes xHit{
-    0%{opacity:1; transform:translateX(2%); filter:drop-shadow(0 0 2px rgba(255,244,214,.95)) drop-shadow(0 0 16px rgba(255,160,40,.95)); animation-timing-function:cubic-bezier(.2,.9,.3,1)}
-    24%{opacity:1; transform:none} 32%{opacity:0}
-    38%{opacity:1; filter:drop-shadow(0 0 2px rgba(255,244,214,.9)) drop-shadow(0 0 14px rgba(255,160,40,.9)); animation-timing-function:cubic-bezier(.2,.6,.3,1)}
-    100%{opacity:1; transform:none; filter:drop-shadow(0 0 0 rgba(255,244,214,0)) drop-shadow(0 0 0 rgba(255,160,40,0))}}
+  /* THE OPENER (Jon 03:46 "so much going on, not professional"): two moves, nothing else. No flicker, no glow.
+     0.20 s  the rule opens from its middle
+     0.60 s  the sphere and the wordmark slide out of the rule together, one gesture, same distance, fading up
+     0.90 s  the grid builds from the horizon toward you (background script)
+     1.75 s  the key box fades up; its corners settle in from slightly wide */
+  html.intro-wait .rule{transform:scaleY(0)} html.intro-wait .words img,html.intro-wait .sph{opacity:0}
+  .logo.intro .rule{animation:ruleOpen .55s cubic-bezier(.65,0,.35,1) .2s both}
+  .logo.intro .sph{animation:outL .95s cubic-bezier(.16,1,.3,1) .6s both}
+  .logo.intro .words img{animation:outR .95s cubic-bezier(.16,1,.3,1) .6s both}
   @keyframes ruleOpen{from{transform:scaleY(0)} to{transform:scaleY(1)}}
-  @keyframes ruleHot{from{background:#fff4dc; box-shadow:0 0 10px 1px rgba(255,200,120,.8)} to{background:var(--amb); box-shadow:0 0 0 0 rgba(255,200,120,0)}}
-  @keyframes slideL{from{transform:translateX(118%)} to{transform:none}}
-  /* SIMO PLUGINS starts 47/1240 right of the rule and is 600 wide: start fully behind the rule's soft edge */
-  @keyframes slideR{from{transform:translateX(-52%)} to{transform:none}}
-  @keyframes flickIn{0%{opacity:0} 10%{opacity:.85} 20%{opacity:.1} 34%{opacity:1} 46%{opacity:.25} 60%{opacity:.95} 72%{opacity:.5} 84%{opacity:1} 100%{opacity:1}}
+  /* both travel ~261/1240 of the logo: the sphere is 221 wide (118%), the word art 1240 wide (21%) */
+  @keyframes outL{from{transform:translateX(118%); opacity:0} 45%{opacity:1} to{transform:none; opacity:1}}
+  @keyframes outR{from{transform:translateX(-21%); opacity:0} 45%{opacity:1} to{transform:none; opacity:1}}
   @media (prefers-reduced-motion:reduce){ .logo.intro .rule,.logo.intro .words img,.logo.intro .sph{animation:none} }
   /* THE SPHERE: the master SVG (graphics/ReframeX-Sphere-Perfect.svg) placed exactly where the lockup PNG had it.
      Grab it and it becomes a real 3D sphere (WebGL): the rim is the sphere's outline, the band is a torus fitted to
@@ -129,22 +113,12 @@
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
   @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
   /* the key box (see THE ENTRANCE above): revealed from its middle outwards, then its contents and corners flicker on */
-  html.intro-wait .box{opacity:0} html.intro-wait .ret{opacity:0}
-  .frame.intro .ret{animation:retLand 1s step-end 2.75s both}
-  .frame.intro .box{animation:boxOn .7s step-end 3.35s backwards}
-  .frame.intro .box>form,.frame.intro .box>.foot,.frame.intro .box>.deskonly{animation:flickIn .4s step-end 3.55s backwards}
+  html.intro-wait .box,html.intro-wait .ret{opacity:0}
+  .frame.intro .box{animation:fadeUp .7s cubic-bezier(.16,1,.3,1) 1.75s backwards}
+  .frame.intro .ret{animation:retSettle .9s cubic-bezier(.16,1,.3,1) 1.75s both}
   .ret.tl{--sx:-1; --sy:-1} .ret.tr{--sx:1; --sy:-1} .ret.bl{--sx:-1; --sy:1} .ret.br{--sx:1; --sy:1}
-  /* corners: flicker on together at the centre, reframe out past their spot, settle in and flash as they lock */
-  @keyframes retLand{
-    0%{opacity:0; transform:translate(calc(var(--sx)*var(--cx)*-1),calc(var(--sy)*var(--cy)*-1))}
-    6%{opacity:1} 11%{opacity:.2}
-    16%{opacity:1; transform:translate(calc(var(--sx)*var(--cx)*-1),calc(var(--sy)*var(--cy)*-1)); animation-timing-function:cubic-bezier(.16,1,.3,1)}
-    58%{transform:translate(calc(var(--sx)*var(--wide)),calc(var(--sy)*var(--wide))); animation-timing-function:cubic-bezier(.4,0,.2,1)}
-    76%{transform:none; filter:none; animation-timing-function:step-end}
-    79%{filter:brightness(1.8) drop-shadow(0 0 6px rgba(255,200,120,.9)); animation-timing-function:ease-out}
-    100%{opacity:1; transform:none; filter:none}}
-  /* the box lights up as the corners lock: the same ignition as the logo, quicker */
-  @keyframes boxOn{0%{opacity:0} 10%{opacity:.6} 18%{opacity:0} 26%{opacity:1; filter:brightness(1.5); animation-timing-function:cubic-bezier(.2,.6,.3,1)} 100%{opacity:1; filter:brightness(1)}}
+  @keyframes fadeUp{from{opacity:0} to{opacity:1}}
+  @keyframes retSettle{from{opacity:0; transform:translate(calc(var(--sx)*var(--wide)),calc(var(--sy)*var(--wide)))} to{opacity:1; transform:none}}
   @media (prefers-reduced-motion:reduce){ .frame.intro .box,.frame.intro .box>*,.frame.intro .ret{animation:none} }
   form,.done{display:flex; align-items:center; gap:14px}
   .lab{flex:0 0 110px; font-size:14px; color:var(--cap)}
@@ -226,14 +200,14 @@
     box.style.setProperty('--cx',(r.width/2+18-13)+'px'); box.style.setProperty('--cy',(r.height/2+18-13)+'px');
     box.classList.add('intro'); var lg=document.querySelector('.logo'); if(lg) lg.classList.add('intro');
     document.documentElement.classList.remove('intro-wait');
-    window.__rfxGrid=performance.now()+2100;                      // the grid builds itself from 2.1 s (background script)
-    var NAMES=/^(ignite|xHit|ruleOpen|ruleHot|slideL|slideR|boxOn|flickIn|retLand)$/;
+    window.__rfxGrid=performance.now()+900;                       // the grid builds itself from 0.9 s (background script)
+    var NAMES=/^(ruleOpen|outL|outR|fadeUp|retSettle)$/;
     function done(){ box.classList.remove('intro'); removeEventListener('pointerdown',skip,true); removeEventListener('keydown',skip,true); }
     function skip(){                                              // any click or key: jump to the end
       if(document.getAnimations) document.getAnimations().forEach(function(a){ try{ if(NAMES.test(a.animationName||'')) a.finish(); }catch(e){} });
       window.__rfxGrid=performance.now()-10000; done(); }
     addEventListener('pointerdown',skip,true); addEventListener('keydown',skip,true);
-    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retLand'){ done(); box.removeEventListener('animationend',e); } }); }
+    box.addEventListener('animationend',function e(ev){ if(ev.animationName==='retSettle'){ done(); box.removeEventListener('animationend',e); } }); }
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(go); else go();
 })();
 /* ── THE KEY BOX ───────────────────────────────────────────────────────────────────────────────────────────
