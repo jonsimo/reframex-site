@@ -320,7 +320,7 @@
     /* The key is accepted: the row turns into the plug-in's own wording (value in amber) and one Download
        button. The box keeps its height. */
     /* Jon 05:54: the row names the tester, from the key's own payload (not secret: it is part of the key text) */
-    until.textContent='Alpha Tester \u201C'+(j.tester||nameFromLabel(j.label)||testerName(key)||'Friend')+'\u201D Key';   // instead of "Valid until" (Jon 05:55)
+    until.textContent='Tester \u201C'+(j.tester||nameFromLabel(j.label)||testerName(key)||'Friend')+'\u201D Key';   // instead of "Valid until" (Jon 05:55); no "Alpha" (M366)
     dl.href=j.url;
     k.value='';
     say(STAMP,false);

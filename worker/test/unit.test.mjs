@@ -232,7 +232,7 @@ test("gatekeeper keys: forwarded by the page path, answers mapped, other origins
   const before = globalThis.fetch;
   const sent = [];
   const GK = {
-    "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK": [200, { latest: "0.1.0-alpha1", build: 11, notes: "", url: "https://alpha.vectordrift.io/download/TOK",
+    "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK": [200, { latest: "0.1.0-alpha1", build: 11, notes: "", url: "https://alpha.vectordrift.io/download/TOKtoken12345678",
                                            sha256: "a".repeat(64), label: "rfx-jon-simo", tester: "Jon Simo", expires: 1797073784 }],
     "AAAABBBBCCCCDDDDEEEEFFFFGGGG": [403, { error: "expired" }],
     "HHHHJJJJKKKKMMMMNNNNPPPPQQQQ": [403, { error: "not authorised" }],
@@ -251,7 +251,7 @@ test("gatekeeper keys: forwarded by the page path, answers mapped, other origins
     const ok = await check(post(JSON.stringify({ key: " k7qm-2xpa-9dth-w3nb-hfj6-r8ce-5vyk " })), env({ KEY_PUBLIC_HEX: "" }));
     assert.equal(ok.status, 200);
     const j = await ok.json();
-    assert.deepEqual(j, { ok: true, url: "https://alpha.vectordrift.io/download/TOK", version: "0.1.0-alpha1", build: 11,
+    assert.deepEqual(j, { ok: true, url: "/download/gk/TOKtoken12345678", version: "0.1.0-alpha1", build: 11,
                           tester: "Jon Simo", label: "rfx-jon-simo", until: 1797073784 });
     assert.deepEqual(sent[0], { key: "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK", version: "0", build: 0, platform: "darwin-arm64", product: "reframex" });
     assert.equal("device_id" in sent[0], false, "the page must never claim a Mac");
@@ -273,4 +273,25 @@ test("gatekeeper keys: forwarded by the page path, answers mapped, other origins
   } finally {
     globalThis.fetch = before;
   }
+});
+
+test("gatekeeper download: streamed through this site, file name without 'alpha', bad tokens refused", async () => {
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url) === "https://alpha.vectordrift.io/download/GoodToken1234567890")
+      return new Response("PKGBYTES", { status: 200, headers: { "content-type": "application/octet-stream", "content-length": "8",
+        "content-disposition": 'attachment; filename="ReframeX-alpha-0.1.0-alpha1.pkg"' } });
+    if (String(url).startsWith("https://alpha.vectordrift.io/download/")) return new Response("gone", { status: 410 });
+    return before(url, init);
+  };
+  try {
+    const { gkDownload, cleanName } = await import("../src/index.js");
+    const ok = await gkDownload(new Request("https://reframex.jonsimo.com/download/gk/GoodToken1234567890"), env(), "GoodToken1234567890");
+    assert.equal(ok.status, 200); assert.equal(await ok.text(), "PKGBYTES");
+    assert.equal(ok.headers.get("content-disposition"), 'attachment; filename="ReframeX-0.1.0.pkg"');
+    assert.equal((await gkDownload(new Request("https://x/download/gk/OldToken1234567890"), env(), "OldToken1234567890")).status, 410);
+    assert.equal((await gkDownload(new Request("https://x/download/gk/a%2Fb"), env(), "../x")).status, 404);
+    assert.equal(cleanName("ReframeX alpha.pkg"), "ReframeX.pkg");
+    assert.equal(cleanName("evil.exe"), "ReframeX.pkg");
+  } finally { globalThis.fetch = before; }
 });

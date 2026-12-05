@@ -162,8 +162,39 @@ async function gatekeeperCheck(rawKey, env) {
   let u;
   try { u = new URL(j.url); } catch { return json(503, { error: "gatekeeper unavailable" }); }
   if (!GK_ORIGINS.test(u.origin) || !u.pathname.startsWith("/download/")) return json(503, { error: "gatekeeper unavailable" });
-  return json(200, { ok: true, url: u.href, version: typeof j.latest === "string" ? j.latest : null,
+  const tok = u.pathname.slice("/download/".length);
+  if (!GK_TOKEN.test(tok) || u.search) return json(503, { error: "gatekeeper unavailable" });
+  // M366: the tester downloads from this site, so the gatekeeper's address never shows in their browser
+  return json(200, { ok: true, url: `/download/gk/${tok}`, version: typeof j.latest === "string" ? j.latest : null,
                      build: Number.isSafeInteger(j.build) ? j.build : null, ...who });
+}
+
+const GK_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
+
+// GET /download/gk/<token>: the gatekeeper's own download (its token, its revocation check, its rate limits),
+// streamed through this site. The file name loses any "alpha" (M366: testers never read the word).
+export async function gkDownload(request, env, tok) {
+  if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method not allowed" });
+  if (!GK_TOKEN.test(tok)) return json(404, { error: "not found" });
+  if (await limited(env.DOWNLOAD_LIMIT, request)) return json(429, { error: "slow down" });
+  const base = (env.GATEKEEPER_URL || GATEKEEPER).replace(/\/+$/, "");
+  if (!GK_ORIGINS.test(base)) return json(503, { error: "not configured" });
+  let r;
+  try { r = await fetch(`${base}/download/${tok}`, { method: "GET" }); }
+  catch { return json(503, { error: "gatekeeper unavailable" }); }
+  if (!r.ok || !r.body) return json(r.status === 404 || r.status === 403 || r.status === 410 ? r.status : 503,
+                                     { error: r.status === 429 ? "slow down" : "link expired or not valid" });
+  const m = /filename="?([^";]+)"?/i.exec(r.headers.get("content-disposition") || "");
+  const name = cleanName(m ? m[1] : "ReframeX.pkg");
+  const h = new Headers({ "content-type": r.headers.get("content-type") || "application/octet-stream",
+                          "content-disposition": `attachment; filename="${name}"`, "cache-control": "no-store" });
+  const len = r.headers.get("content-length");
+  if (len) h.set("content-length", len);
+  return new Response(request.method === "HEAD" ? null : r.body, { status: 200, headers: h });
+}
+export function cleanName(n) {
+  const s = String(n).replace(/[^\w.\- ]/g, "").replace(/[ ._-]*alpha[0-9]*/gi, "").replace(/^[ ._-]+/, "");
+  return /\.pkg$/i.test(s) && s.length > 4 ? s : "ReframeX.pkg";
 }
 
 async function release(env) {
@@ -244,6 +275,7 @@ async function withVersion(res, env) {
     v = null;
   }
   if (typeof v !== "string" || !/^[0-9A-Za-z.+-]{1,32}$/.test(v)) return res;
+  v = String(v).replace(/-.*$/, "");   // M366: testers see "v0.1.0", never a pre-release suffix
   return new HTMLRewriter().on("#ver", { element(e) { e.setInnerContent(`v${v} \u00b7 `); } }).transform(res);
 }
 
@@ -252,6 +284,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/check") return check(request, env);
     if (url.pathname === "/update") return update(request, env);
+    if (url.pathname.startsWith("/download/gk/")) return gkDownload(request, env, url.pathname.slice("/download/gk/".length));
     if (url.pathname.startsWith("/download/")) return download(request, env, url.pathname.slice("/download/".length));
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method not allowed" });
     if (!env.ASSETS) return json(404, { error: "not found" });
