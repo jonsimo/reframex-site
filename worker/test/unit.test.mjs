@@ -295,3 +295,19 @@ test("gatekeeper download: streamed through this site, file name without 'alpha'
     assert.equal(cleanName("evil.exe"), "ReframeX.pkg");
   } finally { globalThis.fetch = before; }
 });
+
+// ── M496: /link/* is forwarded to the reframex-link Worker ───────────────────────────────────────────────────────
+test("/link/cert: 503 until the LINK binding exists; then the request goes to it and its answer comes back with the security headers", async () => {
+  const mk = () => new Request("https://reframex.jonsimo.com/link/cert", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  const none = await worker.fetch(mk(), env());
+  assert.equal(none.status, 503);
+  let seen = null;
+  const LINK = { fetch: async (r) => { seen = r; return new Response('{"uid":"abcdefghij"}', { status: 200, headers: { "content-type": "application/json" } }); } };
+  const ok = await worker.fetch(mk(), env({ LINK }));
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).uid, "abcdefghij");
+  assert.equal(new URL(seen.url).pathname, "/link/cert");
+  assert.equal(ok.headers.get("x-content-type-options"), "nosniff");
+  const down = await worker.fetch(mk(), env({ LINK: { fetch: async () => { throw new Error("x"); } } }));
+  assert.equal(down.status, 503);
+});

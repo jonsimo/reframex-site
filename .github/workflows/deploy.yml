@@ -27,6 +27,9 @@ jobs:
       - name: Unit tests
         working-directory: worker
         run: node --test test/unit.test.mjs
+      - name: Unit tests (reframex-link)
+        working-directory: link-worker
+        run: node --test test/unit.test.mjs
       - name: Secret scan (the repo is public)
         run: node worker/scripts/secret-scan.mjs
       - name: Build wrangler.toml from the example

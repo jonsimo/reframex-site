@@ -14,6 +14,9 @@
 //   POST /update           {"key":"JSIKEY2....","version":"0.1","build":26120601}   (the installed plug-in asks)
 //                          200 {"latest":"0.2","build":26120801,"notes":"…","url":"/download/<ticket>","sha256":"…"}
 //                          200 {"latest":null} when nothing is newer · 403 / 400 / 429 / 503 as /check
+//   POST /link/cert        forwarded to the reframex-link Worker (service binding LINK, M496 route B: trusted certificates for
+//                          the phone link). 503 {"error":"not configured"} until that binding exists. The DNS token and the
+//                          ACME key live only in reframex-link, never here.
 //   GET  /download/<ticket> streams the ONE notarized .pkg (the same file for every valid key) from the PRIVATE
 //                          GitHub release, using a read-only token held as a Worker secret. The browser never sees
 //                          where the file lives or the token.
@@ -197,6 +200,14 @@ export function cleanName(n) {
   return /\.pkg$/i.test(s) && s.length > 4 ? s : "ReframeX.pkg";
 }
 
+// M496: /link/* goes to the reframex-link Worker through the LINK service binding. Nothing is read or logged here.
+export async function link(request, env) {
+  if (!env.LINK || typeof env.LINK.fetch !== "function") return json(503, { error: "not configured" });
+  let res;
+  try { res = await env.LINK.fetch(request); } catch { return json(503, { error: "unavailable" }); }
+  return withSecurity(res);
+}
+
 async function release(env) {
   try {
     return await latestRelease(env);
@@ -284,6 +295,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/check") return check(request, env);
     if (url.pathname === "/update") return update(request, env);
+    if (url.pathname.startsWith("/link/")) return link(request, env);
     if (url.pathname.startsWith("/download/gk/")) return gkDownload(request, env, url.pathname.slice("/download/gk/".length));
     if (url.pathname.startsWith("/download/")) return download(request, env, url.pathname.slice("/download/".length));
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method not allowed" });

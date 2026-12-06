@@ -1,0 +1,40 @@
+# reframex-link: the Worker behind POST https://reframex.jonsimo.com/link/cert (M496, route B: trusted certificates for the phone link).
+# Run `node scripts/make-wrangler-toml.mjs` to make wrangler.toml (gitignored) from this file, then `node scripts/predeploy-check.mjs`.
+#
+# It has NO public address of its own: the download Worker (reframex-download) forwards /link/* to it through a service
+# binding. The DNS token and the ACME account key therefore live only here, never in the download Worker.
+#
+# Secrets are NOT in this file. Jon sets them himself, in this folder, on this Worker only:
+#   CF_DNS_TOKEN       Cloudflare API token: Zone > DNS > Edit, zone jonsimo.com only
+#   CF_ZONE_ID         the Zone ID of jonsimo.com (Cloudflare dashboard > jonsimo.com > Overview, right column)
+#   ACME_ACCOUNT_KEY   a P-256 key (PKCS8 PEM) that is this service's Let's Encrypt account; made on his Mac, piped in
+#   UID_HMAC_SECRET    32+ random hex characters: makes the per-user name in certificates
+
+name = "reframex-link"
+main = "src/index.js"
+compatibility_date = "2026-08-01"   # Jon's wrangler 4.123.0 refuses newer dates
+account_id = "<ACCOUNT_ID>"
+workers_dev = false                 # no public address; reached only through the service binding
+
+[observability]
+enabled = false                     # no request logs: no keys, no IPs
+
+# Order state, the ACME account URL, a weekly counter and TXT ids for cleanup. wrangler creates it on first deploy.
+[[kv_namespaces]]
+binding = "LINK_KV"
+
+[[ratelimits]]
+name = "LINK_LIMIT"
+namespace_id = "36004"              # any number unique in the account
+simple = { limit = 10, period = 60 }
+
+# Daily: delete the TXT record of any order that never finished (older than 2 hours).
+[triggers]
+crons = ["17 7 * * *"]
+
+[vars]
+# "production" = real, trusted Let's Encrypt certificates. "staging" = Let's Encrypt's test CA (certificates NOT trusted by
+# phones): for the first dry run only (`npx wrangler deploy --var ACME_ENV:staging`).
+ACME_ENV = "production"
+# Empty = https://alpha.vectordrift.io. A staging test may use https://staging.alpha-tracker-gatekeeper.pages.dev.
+GATEKEEPER_URL = ""
