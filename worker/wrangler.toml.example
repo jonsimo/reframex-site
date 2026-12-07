@@ -40,6 +40,13 @@ name = "UPDATE_LIMIT"
 namespace_id = "36003"
 simple = { limit = 30, period = 60 }
 
+# M496: POST /link/cert goes to the reframex-link Worker (trusted certificate for the phone link). That Worker holds the DNS
+# token and the ACME key; this one holds none of them. It has no address of its own: only this binding reaches it.
+# It must already be deployed (link-worker/), or this Worker's deploy fails.
+[[services]]
+binding = "LINK"
+service = "reframex-link"
+
 [vars]
 # Jon's key, public half: the same 130 hex as JSI_ALPHA_PUBLIC_KEY_HEX in the plug-in's packaging.local.env.
 # Not a secret. Until it is set, /check answers 503 "not configured".

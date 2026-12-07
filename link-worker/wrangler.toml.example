@@ -41,5 +41,6 @@ ACME_ENV = "production"
 #   ACME_BASE: where the DNS-01 TXT records go; must be inside the Cloudflare zone CF_ZONE_ID points at.
 LINK_BASE = "link.jonsimo.com"
 ACME_BASE = "acme.jonsimo.com"
-# Empty = https://alpha.vectordrift.io. A staging test may use https://staging.alpha-tracker-gatekeeper.pages.dev.
-GATEKEEPER_URL = ""
+# Jon's gatekeeper, which says whether a key is live and seated to this Mac. (Empty also means this address.)
+# A staging test may use https://staging.alpha-tracker-gatekeeper.pages.dev; any other host is refused.
+GATEKEEPER_URL = "https://alpha.vectordrift.io"
