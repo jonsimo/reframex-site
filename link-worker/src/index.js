@@ -11,6 +11,7 @@
 //   POST /link/cert   {"key":…,"device_id":…,"csr":"<PEM>"}
 //                     200 {"uid":…,"base":…,"cert":"<PEM leaf + chain>"}
 //                     200 {"uid":…,"base":…,"status":"pending","retry_after":15}     (repeat the SAME request)
+//                     (a 502/503 also carries "reason": a short code such as dns_refused, acme_400_rateLimited, validation_failed_dns)
 //                     400 bad request · 403 {"error":"not authorised"|"expired"|"seat taken"} · 429 · 502 · 503
 //
 // Who may ask: a live gatekeeper key seated to THIS Mac (the gatekeeper's /check answers 200). The key and the
@@ -137,10 +138,20 @@ async function underCap(env, uid, t) {
   return true;
 }
 
-async function fail(env, skey, st) {
+// A short code for WHY, so a first live run is diagnosable without logs. Letters, digits and _ only; never a secret,
+// never a name: it is the stage plus (for Let's Encrypt) its error type, e.g. "acme_400_rateLimited", "dns_refused".
+const tail = (t) => String(t || "").replace(/^.*:/, "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+export function reasonOf(e) {
+  if (e instanceof AcmeError) return e.message === "acme unavailable" ? "acme_unavailable" : `acme_${e.status || 0}${tail(e.type) ? "_" + tail(e.type) : ""}`;
+  if (e && e.message === "dns refused") return "dns_refused";
+  if (e && e.message === "dns unavailable") return "dns_unavailable";
+  return "internal";
+}
+
+async function fail(env, skey, st, why = "order_invalid") {
   if (st && st.txtId) { await deleteTxt(env, st.txtId); await env.LINK_KV.delete("txt:" + st.txtId); }
   await env.LINK_KV.delete(skey);       // the next request starts a fresh order
-  return { error: "certificate not issued" };
+  return { error: "certificate not issued", reason: why };
 }
 
 // Moves one order along, for at most `budget` ms. Returns { cert } | { pending: true } | { error }.
@@ -173,16 +184,26 @@ async function advance(env, uid, der, opts) {
       await kv.put("seen:" + uid, "1", { expirationTtl: 100 * 86400 });
       return { cert: pem };
     }
-    if (order.status === "invalid") return fail(env, skey, st);
+    if (order.status === "invalid") {
+      // Let's Encrypt marks the order invalid when the challenge fails; the challenge's own error says why.
+      let why = "order_invalid";
+      try {
+        const az = await acme.getAuthz(st.authz);
+        const dch = (az.challenges || []).find((c) => c.type === "dns-01");
+        if (tail(dch && dch.error && dch.error.type)) why = "validation_failed_" + tail(dch.error.type);
+      } catch { /* keep the generic code */ }
+      return fail(env, skey, st, why);
+    }
     if (order.status === "ready" && !st.finalized) {
       await acme.finalize(st.finalize, der);
       st.finalized = true; await save();
     } else if (order.status === "pending") {
       const az = await acme.getAuthz(st.authz);
-      if (az.status === "invalid") return fail(env, skey, st);
+      const dch = (az.challenges || []).find((c) => c.type === "dns-01");
+      if (az.status === "invalid") return fail(env, skey, st, "validation_failed" + (tail(dch && dch.error && dch.error.type) ? "_" + tail(dch.error.type) : ""));
       if (az.status === "pending") {
-        const ch = (az.challenges || []).find((c) => c.type === "dns-01");
-        if (!ch || typeof ch.token !== "string") return fail(env, skey, st);
+        const ch = dch;
+        if (!ch || typeof ch.token !== "string") return fail(env, skey, st, "no_dns01");
         if (!st.txtId) {
           st.txtId = await addTxt(env, `${uid}.${ACME_BASE}`, await acme.dnsValue(ch.token));
           await kv.put("txt:" + st.txtId, JSON.stringify({ t }), { expirationTtl: 2 * 86400 });
@@ -224,12 +245,13 @@ export async function cert(request, env, o = {}) {
   try {
     r = await advance(env, uid, der, opts);
   } catch (e) {
-    return e instanceof AcmeError && e.message === "acme unavailable" ? json(503, { error: "certificate service unavailable" })
-      : json(502, { error: "certificate not issued" });
+    const reason = reasonOf(e);
+    return reason === "acme_unavailable" || reason === "dns_unavailable" ? json(503, { error: "certificate service unavailable", reason })
+      : json(502, { error: "certificate not issued", reason });
   }
   if (r.cert) return json(200, { uid, base, cert: r.cert });
   if (r.pending) return json(200, { uid, base, status: "pending", retry_after: RETRY_AFTER });
-  return json(r.status || 502, { error: r.error });
+  return json(r.status || 502, r.reason ? { error: r.error, reason: r.reason } : { error: r.error });
 }
 
 // Daily: remove any TXT record whose order never finished (older than 2 hours).

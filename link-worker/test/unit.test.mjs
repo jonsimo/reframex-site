@@ -85,7 +85,7 @@ function world(opts = {}) {
       return jr(201, { status: "pending", identifiers: payload.identifiers, authorizations: [base + "/authz/" + id], finalize: base + "/fin/" + id }, { location: base + "/o/" + id });
     }
     const id = url.split("/").pop(); const o = w.orders.get(id);
-    if (url.startsWith(base + "/authz/")) return jr(200, { status: o.authz, challenges: [{ type: "http-01", url: base + "/chx/" + id, token: "x" }, { type: "dns-01", url: base + "/ch/" + id, token: o.token }] });
+    if (url.startsWith(base + "/authz/")) return jr(200, { status: o.authz, challenges: [{ type: "http-01", url: base + "/chx/" + id, token: "x" }, { type: "dns-01", url: base + "/ch/" + id, token: o.token, ...(o.authz === "invalid" ? { error: { type: "urn:ietf:params:acme:error:unauthorized", detail: "x" } } : {}) }] });
     if (url.startsWith(base + "/ch/")) {
       assert.deepEqual(payload, {});
       // DNS-01: the TXT at <uid>.acme.jonsimo.com must equal b64u(sha256(token + "." + thumbprint))
@@ -327,4 +327,28 @@ test("a bad or equal base is 'not configured', and nothing is ordered", async ()
     assert.equal((await cert(ask({ csr: CSR() }), env, NOSLEEP)).status, 503, JSON.stringify(extra));
     assert.equal(w.orders.size, 0);
   }
+});
+
+// ── a failure says WHY (a code, never a secret) ──────────────────────────────────────────────────────────────────
+test("failures carry a short reason code: dns_refused, validation_failed, acme_<status>_<type>, no secret in it", async () => {
+  // Cloudflare refuses the TXT write (token without the right scope)
+  let { w, env } = await setup();
+  let inner = w.fetch;
+  globalThis.fetch = async (u, i) => String(u).includes("api.cloudflare.com") && i.method === "POST"
+    ? new Response(JSON.stringify({ success: false }), { status: 403, headers: { "content-type": "application/json" } }) : inner(u, i);
+  let r = await cert(ask({ csr: CSR() }), env, NOSLEEP);
+  assert.equal(r.status, 502); assert.equal((await r.json()).reason, "dns_refused");
+  // Let's Encrypt says the challenge failed
+  ({ w, env } = await setup({ validation: "fail" }));
+  r = await cert(ask({ csr: CSR() }), env, NOSLEEP);
+  let j = await r.json();
+  assert.equal(j.error, "certificate not issued"); assert.equal(j.reason, "validation_failed_unauthorized");
+  // Let's Encrypt refuses the order (rate limit)
+  ({ w, env } = await setup());
+  inner = w.fetch;
+  globalThis.fetch = async (u, i) => String(u).endsWith("/order")
+    ? new Response(JSON.stringify({ type: "urn:ietf:params:acme:error:rateLimited", detail: "too many" }), { status: 429, headers: { "content-type": "application/problem+json", "replay-nonce": "x" } }) : inner(u, i);
+  j = await (await cert(ask({ csr: CSR() }), env, NOSLEEP)).json();
+  assert.equal(j.reason, "acme_429_rateLimited");
+  for (const v of [JSON.stringify(j)]) for (const s of [KEY, NORM, DEV, env.CF_DNS_TOKEN, env.UID_HMAC_SECRET]) assert.ok(!v.includes(s));
 });
