@@ -4,13 +4,13 @@
 // The phone-link helper on a tester's Mac asks for a publicly trusted certificate for its own name,
 //     <ip-dashed>.<uid>.link.jonsimo.com        (a tiny DNS server on a VM answers that name with the Mac's LAN address)
 // so Safari on the iPhone shows a padlock instead of the self-signed warning. The certificate is a wildcard for the
-// tester only: *.<uid>.link.jonsimo.com, issued by Let's Encrypt with DNS-01.
+// tester only: *.<uid>.<LINK_BASE>, issued by Let's Encrypt with DNS-01.
 //
 //   POST /link/cert   {"key":"<gatekeeper key>","device_id":"<32 hex>"}
-//                     200 {"uid":"k7q2m4x9ab"}
+//                     200 {"uid":"k7q2m4x9ab","base":"link.jonsimo.com"}   (the helper builds <ip-dashed>.<uid>.<base>)
 //   POST /link/cert   {"key":…,"device_id":…,"csr":"<PEM>"}
-//                     200 {"uid":…,"cert":"<PEM leaf + chain>"}
-//                     200 {"uid":…,"status":"pending","retry_after":15}     (repeat the SAME request)
+//                     200 {"uid":…,"base":…,"cert":"<PEM leaf + chain>"}
+//                     200 {"uid":…,"base":…,"status":"pending","retry_after":15}     (repeat the SAME request)
 //                     400 bad request · 403 {"error":"not authorised"|"expired"|"seat taken"} · 429 · 502 · 503
 //
 // Who may ask: a live gatekeeper key seated to THIS Mac (the gatekeeper's /check answers 200). The key and the
@@ -27,8 +27,18 @@ import { Acme, AcmeError, DIRECTORIES, importAccountKey } from "./acme.js";
 import { addTxt, deleteTxt } from "./cf.js";
 import { base32, csrDer, hex, sha256 } from "./b64.js";
 
-const LINK_ZONE = "link.jonsimo.com";
-const ACME_ZONE = "acme.jonsimo.com";
+// The names are settings (M510), so moving to another domain, or to a buyer's, needs no new code:
+//   LINK_BASE  the domain the phone names live under: <ip-dashed>.<uid>.<LINK_BASE>   (default link.jonsimo.com)
+//   ACME_BASE  where the DNS-01 TXT records go: <uid>.<ACME_BASE>; the DNS server CNAMEs _acme-challenge.<uid>.<LINK_BASE>
+//              to it. It must be in the Cloudflare zone CF_ZONE_ID points at.                    (default acme.jonsimo.com)
+const DEFAULT_LINK_BASE = "link.jonsimo.com";
+const DEFAULT_ACME_BASE = "acme.jonsimo.com";
+const HOST = /^(?=.{4,100}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+export function bases(env) {
+  const link = String(env.LINK_BASE || DEFAULT_LINK_BASE).toLowerCase();
+  const acme = String(env.ACME_BASE || DEFAULT_ACME_BASE).toLowerCase();
+  return HOST.test(link) && HOST.test(acme) && link !== acme ? { link, acme } : null;
+}
 const MAX_BODY = 8192;
 const BUDGET_MS = 25000;
 const POLL_MS = 2000;
@@ -61,7 +71,7 @@ function configured(env) {
     /^[0-9a-f]{32}$/.test(env.CF_ZONE_ID || "") &&
     typeof env.ACME_ACCOUNT_KEY === "string" && env.ACME_ACCOUNT_KEY.includes("PRIVATE KEY") &&
     typeof env.UID_HMAC_SECRET === "string" && env.UID_HMAC_SECRET.length >= 32 &&
-    !!env.LINK_KV;
+    !!env.LINK_KV && !!bases(env);
 }
 
 async function limited(binding, request) {
@@ -136,6 +146,7 @@ async function fail(env, skey, st) {
 // Moves one order along, for at most `budget` ms. Returns { cert } | { pending: true } | { error }.
 async function advance(env, uid, der, opts) {
   const kv = env.LINK_KV;
+  const { link: LINK_BASE, acme: ACME_BASE } = bases(env);
   const t = opts.now();
   const skey = `ord:${uid}:${hex(await sha256(der)).slice(0, 24)}`;
   let st = null;
@@ -145,7 +156,7 @@ async function advance(env, uid, der, opts) {
   const save = () => kv.put(skey, JSON.stringify(st), { expirationTtl: STATE_TTL });
   if (!st) {
     if (!(await underCap(env, uid, t))) return { error: "too many certificates this week", status: 429 };
-    const { orderUrl, order } = await acme.newOrder([`*.${uid}.${LINK_ZONE}`]);
+    const { orderUrl, order } = await acme.newOrder([`*.${uid}.${LINK_BASE}`]);
     if (!Array.isArray(order.authorizations) || !order.authorizations[0] || !order.finalize) throw new AcmeError("acme refused");
     st = { orderUrl, finalize: order.finalize, authz: order.authorizations[0], txtId: "", started: false, finalized: false };
     await save();
@@ -173,7 +184,7 @@ async function advance(env, uid, der, opts) {
         const ch = (az.challenges || []).find((c) => c.type === "dns-01");
         if (!ch || typeof ch.token !== "string") return fail(env, skey, st);
         if (!st.txtId) {
-          st.txtId = await addTxt(env, `${uid}.${ACME_ZONE}`, await acme.dnsValue(ch.token));
+          st.txtId = await addTxt(env, `${uid}.${ACME_BASE}`, await acme.dnsValue(ch.token));
           await kv.put("txt:" + st.txtId, JSON.stringify({ t }), { expirationTtl: 2 * 86400 });
           await save();
         }
@@ -207,7 +218,8 @@ export async function cert(request, env, o = {}) {
   const g = await gatekeeper(env, key, body.device_id);
   if (!g.ok) return json(g.status, { error: g.error });
   const uid = await uidFor(env.UID_HMAC_SECRET, key);
-  if (!der) return json(200, { uid });
+  const base = bases(env).link;
+  if (!der) return json(200, { uid, base });
   let r;
   try {
     r = await advance(env, uid, der, opts);
@@ -215,8 +227,8 @@ export async function cert(request, env, o = {}) {
     return e instanceof AcmeError && e.message === "acme unavailable" ? json(503, { error: "certificate service unavailable" })
       : json(502, { error: "certificate not issued" });
   }
-  if (r.cert) return json(200, { uid, cert: r.cert });
-  if (r.pending) return json(200, { uid, status: "pending", retry_after: RETRY_AFTER });
+  if (r.cert) return json(200, { uid, base, cert: r.cert });
+  if (r.pending) return json(200, { uid, base, status: "pending", retry_after: RETRY_AFTER });
   return json(r.status || 502, { error: r.error });
 }
 

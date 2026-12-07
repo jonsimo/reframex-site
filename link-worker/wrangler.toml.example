@@ -36,5 +36,10 @@ crons = ["17 7 * * *"]
 # "production" = real, trusted Let's Encrypt certificates. "staging" = Let's Encrypt's test CA (certificates NOT trusted by
 # phones): for the first dry run only (`npx wrangler deploy --var ACME_ENV:staging`).
 ACME_ENV = "production"
+# The domain names (M510). Change these two (and the DNS delegation) to move to another domain; no code change.
+#   LINK_BASE: the phone names are <ip-dashed>.<uid>.<LINK_BASE>. Its NS records point at the DNS VM.
+#   ACME_BASE: where the DNS-01 TXT records go; must be inside the Cloudflare zone CF_ZONE_ID points at.
+LINK_BASE = "link.jonsimo.com"
+ACME_BASE = "acme.jonsimo.com"
 # Empty = https://alpha.vectordrift.io. A staging test may use https://staging.alpha-tracker-gatekeeper.pages.dev.
 GATEKEEPER_URL = ""

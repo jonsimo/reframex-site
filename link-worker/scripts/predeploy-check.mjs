@@ -19,6 +19,9 @@ if (!/\[observability\][^[]*enabled\s*=\s*false/.test(t)) fails.push("observabil
 if (!(val("compatibility_date") && val("compatibility_date") <= "2026-08-01")) fails.push("compatibility_date must be 2026-08-01 or earlier (Jon's wrangler 4.123.0)");
 if (!["production", "staging"].includes(val("ACME_ENV"))) fails.push('ACME_ENV must be "production" or "staging"');
 else if (val("ACME_ENV") === "staging") warns.push("ACME_ENV is staging: certificates are NOT trusted by phones (dry run only)");
+const host = /^(?=.{4,100}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+for (const n of ["LINK_BASE", "ACME_BASE"]) if (!host.test(val(n) || "")) fails.push(`${n} must be a lower-case domain name`);
+if (val("LINK_BASE") && val("LINK_BASE") === val("ACME_BASE")) fails.push("LINK_BASE and ACME_BASE must differ");
 if (val("GATEKEEPER_URL") && !/^https:\/\/(alpha\.vectordrift\.io|[a-z0-9-]+\.alpha-tracker-gatekeeper\.pages\.dev)$/.test(val("GATEKEEPER_URL"))) fails.push("GATEKEEPER_URL is not one of Jon's gatekeeper addresses");
 if (/^\s*(CF_DNS_TOKEN|CF_ZONE_ID|ACME_ACCOUNT_KEY|UID_HMAC_SECRET)\s*=/m.test(t)) fails.push("a secret is written in wrangler.toml; set it with `wrangler secret put` only");
 if (!t.includes('name = "LINK_LIMIT"')) fails.push("the LINK_LIMIT rate limit is missing");

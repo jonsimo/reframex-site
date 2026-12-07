@@ -39,7 +39,7 @@ function world(opts = {}) {
   const w = {
     calls: [], txt: new Map(), orders: new Map(), accounts: new Map(), nonces: new Set(), gk: [], sign: [],
     validation: opts.validation || "ok", slow: opts.slow || 0, certPem: "-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n",
-    gkStatus: opts.gkStatus || 200, gkBody: opts.gkBody || { current: true },
+    acmeBase: opts.acmeBase || "acme.jonsimo.com", gkStatus: opts.gkStatus || 200, gkBody: opts.gkBody || { current: true },
   };
   let n = 0;
   const nonce = () => { const v = "n" + (++n); w.nonces.add(v); return v; };
@@ -91,7 +91,7 @@ function world(opts = {}) {
       // DNS-01: the TXT at <uid>.acme.jonsimo.com must equal b64u(sha256(token + "." + thumbprint))
       const want = b64u(createHash("sha256").update(o.token + "." + w.thumb).digest());
       const uid = o.names[0].split(".")[1];
-      const have = [...w.txt.values()].filter((r) => r.name === `${uid}.acme.jonsimo.com` && r.type === "TXT").map((r) => r.content);
+      const have = [...w.txt.values()].filter((r) => r.name === `${uid}.${w.acmeBase}` && r.type === "TXT").map((r) => r.content);
       o.authz = w.validation === "ok" && have.includes(want) ? "valid" : "invalid";
       if (o.authz === "valid") o.status = "ready"; else o.status = "invalid";
       return jr(200, { status: "processing" });
@@ -148,6 +148,7 @@ test("no csr: returns the uid, asks the gatekeeper exactly like the plug-in, and
   assert.equal(r.status, 200);
   const j = await r.json();
   assert.equal(j.uid, await uidFor(env.UID_HMAC_SECRET, NORM));
+  assert.equal(j.base, "link.jonsimo.com");                              // the helper builds <ip-dashed>.<uid>.<base> from this
   assert.equal(w.gk.length, 1);
   assert.deepEqual(w.gk[0], { key: NORM, version: "link", build: 2147483647, platform: "darwin-arm64", product: "reframex", device_id: DEV });
   assert.equal(w.calls.filter((c) => !c.includes("vectordrift")).length, 0);
@@ -304,4 +305,26 @@ test("router: only POST /link/cert exists", async () => {
   assert.equal((await worker.fetch(new Request("https://reframex.jonsimo.com/link/other", { method: "POST" }), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://reframex.jonsimo.com/", { method: "GET" }), env)).status, 404);
   assert.equal((await worker.fetch(new Request("https://reframex.jonsimo.com/link/cert", { method: "GET" }), env)).status, 405);
+});
+
+// ── M510: the base domain is a setting ───────────────────────────────────────────────────────────────────────────
+test("LINK_BASE / ACME_BASE move the whole thing to another domain with no code change", async () => {
+  const { w, env } = await setup({ acmeBase: "acme.example.net" }, { LINK_BASE: "Link.Example.net", ACME_BASE: "acme.example.net" });
+  const none = await (await cert(ask({}), env, NOSLEEP)).json();
+  assert.equal(none.base, "link.example.net");
+  const seen = [];
+  const inner = w.fetch;
+  globalThis.fetch = async (u, i) => { if (String(u).includes("/ch/")) seen.push(...[...w.txt.values()]); return inner(u, i); };
+  const j = await (await cert(ask({ csr: CSR() }), env, NOSLEEP)).json();
+  assert.equal(j.base, "link.example.net");
+  assert.match(j.cert, /BEGIN CERTIFICATE/);
+  assert.deepEqual([...w.orders.values()][0].names, [`*.${j.uid}.link.example.net`]);
+  assert.equal(seen[0].name, `${j.uid}.acme.example.net`);
+});
+test("a bad or equal base is 'not configured', and nothing is ordered", async () => {
+  for (const extra of [{ LINK_BASE: "not a domain" }, { LINK_BASE: "x" }, { ACME_BASE: "evil.com/x" }, { LINK_BASE: "same.example.net", ACME_BASE: "same.example.net" }]) {
+    const { w, env } = await setup({}, extra);
+    assert.equal((await cert(ask({ csr: CSR() }), env, NOSLEEP)).status, 503, JSON.stringify(extra));
+    assert.equal(w.orders.size, 0);
+  }
 });
