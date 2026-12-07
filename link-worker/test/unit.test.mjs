@@ -85,7 +85,7 @@ function world(opts = {}) {
       return jr(201, { status: "pending", identifiers: payload.identifiers, authorizations: [base + "/authz/" + id], finalize: base + "/fin/" + id }, { location: base + "/o/" + id });
     }
     const id = url.split("/").pop(); const o = w.orders.get(id);
-    if (url.startsWith(base + "/authz/")) return jr(200, { status: o.authz, challenges: [{ type: "http-01", url: base + "/chx/" + id, token: "x" }, { type: "dns-01", url: base + "/ch/" + id, token: o.token, ...(o.authz === "invalid" ? { error: { type: "urn:ietf:params:acme:error:unauthorized", detail: "x" } } : {}) }] });
+    if (url.startsWith(base + "/authz/")) return jr(200, { status: o.authz, challenges: [{ type: "http-01", url: base + "/chx/" + id, token: "x" }, { type: "dns-01", url: base + "/ch/" + id, token: o.token, ...(o.authz === "invalid" ? { error: { type: "urn:ietf:params:acme:error:unauthorized", detail: "DNS problem: NXDOMAIN looking up TXT for _acme-challenge.test.example" } } : {}) }] });
     if (url.startsWith(base + "/ch/")) {
       assert.deepEqual(payload, {});
       // DNS-01: the TXT at <uid>.acme.jonsimo.com must equal b64u(sha256(token + "." + thumbprint))
@@ -114,7 +114,7 @@ async function setup(wopts, envExtra = {}) {
   const env = { CF_DNS_TOKEN: "t".repeat(40), CF_ZONE_ID: ZONE, ACME_ACCOUNT_KEY: await pkcs8Pem(), UID_HMAC_SECRET: "s".repeat(48), LINK_KV: new KV(), ...envExtra };
   return { w, env };
 }
-const NOSLEEP = { sleep: async () => {} };
+const NOSLEEP = { sleep: async () => {}, settleMs: 0 };
 const req = (body, type = "application/json") => new Request("https://reframex.jonsimo.com/link/cert", { method: "POST", headers: { "content-type": type }, body: typeof body === "string" ? body : JSON.stringify(body) });
 const ask = (body) => req({ key: KEY, device_id: DEV, ...body });
 const realFetch = globalThis.fetch;
@@ -222,7 +222,7 @@ test("the TXT record is at <uid>.acme.jonsimo.com with the right value while val
 test("pending: a short budget answers pending, the SAME request later finishes the SAME order", async () => {
   const { w, env } = await setup({ slow: 4 });
   let t = 0;
-  const o = { sleep: async () => {}, clock: () => (t += 10000), budgetMs: 25000 };   // each look at the clock costs 10 s
+  const o = { sleep: async () => {}, clock: () => (t += 10000), budgetMs: 25000, settleMs: 0 };   // each look at the clock costs 10 s
   const r1 = await cert(ask({ csr: CSR() }), env, o);
   const j1 = await r1.json();
   assert.equal(r1.status, 200); assert.equal(j1.status, "pending"); assert.equal(j1.retry_after, 15); assert.ok(!j1.cert);
@@ -343,6 +343,7 @@ test("failures carry a short reason code: dns_refused, validation_failed, acme_<
   r = await cert(ask({ csr: CSR() }), env, NOSLEEP);
   let j = await r.json();
   assert.equal(j.error, "certificate not issued"); assert.equal(j.reason, "validation_failed_unauthorized");
+  assert.equal(j.detail, "DNS problem: NXDOMAIN looking up TXT for _acme-challenge.test.example");   // Let's Encrypt's own words, so the next failure explains itself
   // Let's Encrypt refuses the order (rate limit)
   ({ w, env } = await setup());
   inner = w.fetch;
@@ -351,4 +352,35 @@ test("failures carry a short reason code: dns_refused, validation_failed, acme_<
   j = await (await cert(ask({ csr: CSR() }), env, NOSLEEP)).json();
   assert.equal(j.reason, "acme_429_rateLimited");
   for (const v of [JSON.stringify(j)]) for (const s of [KEY, NORM, DEV, env.CF_DNS_TOKEN, env.UID_HMAC_SECRET]) assert.ok(!v.includes(s));
+});
+
+// ── Let's Encrypt is told to look only after the TXT has had time to reach Cloudflare's name servers ───────────────
+test("settle: the challenge starts no sooner than settleMs after the TXT is written", async () => {
+  const { w, env } = await setup();
+  const inner = w.fetch;
+  let t = 0, txtAt = null, startAt = null;
+  const clock = () => t;
+  globalThis.fetch = async (u, i) => {
+    if (String(u).includes("api.cloudflare.com") && i.method === "POST") txtAt = t;
+    if (String(u).includes("/ch/")) startAt = t;
+    return inner(u, i);
+  };
+  const o = { clock, sleep: async (ms) => { t += ms; }, budgetMs: 60000, settleMs: 8000 };
+  const j = await (await cert(ask({ csr: CSR() }), env, o)).json();
+  assert.match(j.cert, /BEGIN CERTIFICATE/);
+  assert.ok(txtAt !== null && startAt !== null);
+  assert.ok(startAt - txtAt >= 8000, `challenge started ${startAt - txtAt} ms after the TXT`);
+  assert.equal(w.txt.size, 0);
+});
+test("settle: a short budget answers pending while waiting, and the next request starts the challenge", async () => {
+  const { w, env } = await setup();
+  let t = 0;
+  const o = { clock: () => t, sleep: async (ms) => { t += ms; }, budgetMs: 4000, settleMs: 8000 };
+  const j1 = await (await cert(ask({ csr: CSR() }), env, o)).json();
+  assert.equal(j1.status, "pending");
+  assert.ok(!w.calls.some((c) => c.includes("/ch/")));                  // not started yet
+  let j = j1, n = 0;
+  while (j.status === "pending" && n++ < 6) j = await (await cert(ask({ csr: CSR() }), env, o)).json();
+  assert.match(j.cert, /BEGIN CERTIFICATE/);
+  assert.equal(w.orders.size, 1);
 });

@@ -43,6 +43,7 @@ export function bases(env) {
 const MAX_BODY = 8192;
 const BUDGET_MS = 25000;
 const POLL_MS = 2000;
+const SETTLE_MS = 8000;   // after the TXT is written, give Cloudflare's name servers time to serve it before Let's Encrypt looks
 const RETRY_AFTER = 15;
 const WEEKLY_CAP = 40;                 // Let's Encrypt allows 50 new certificates per registered domain per week
 const GATEKEEPER = "https://alpha.vectordrift.io";
@@ -148,10 +149,14 @@ export function reasonOf(e) {
   return "internal";
 }
 
-async function fail(env, skey, st, why = "order_invalid") {
+// Let's Encrypt's own words for a failed challenge (e.g. "DNS problem: NXDOMAIN looking up TXT for ..."): printable ASCII, 200 chars.
+// Only hostnames and a DNS error; never a key or token.
+const detailOf = (ch) => String((ch && ch.error && ch.error.detail) || "").replace(/[^\x20-\x7e]/g, "").slice(0, 200);
+
+async function fail(env, skey, st, why = "order_invalid", detail = "") {
   if (st && st.txtId) { await deleteTxt(env, st.txtId); await env.LINK_KV.delete("txt:" + st.txtId); }
   await env.LINK_KV.delete(skey);       // the next request starts a fresh order
-  return { error: "certificate not issued", reason: why };
+  return detail ? { error: "certificate not issued", reason: why, detail } : { error: "certificate not issued", reason: why };
 }
 
 // Moves one order along, for at most `budget` ms. Returns { cert } | { pending: true } | { error }.
@@ -186,13 +191,14 @@ async function advance(env, uid, der, opts) {
     }
     if (order.status === "invalid") {
       // Let's Encrypt marks the order invalid when the challenge fails; the challenge's own error says why.
-      let why = "order_invalid";
+      let why = "order_invalid", detail = "";
       try {
         const az = await acme.getAuthz(st.authz);
         const dch = (az.challenges || []).find((c) => c.type === "dns-01");
         if (tail(dch && dch.error && dch.error.type)) why = "validation_failed_" + tail(dch.error.type);
+        detail = detailOf(dch);
       } catch { /* keep the generic code */ }
-      return fail(env, skey, st, why);
+      return fail(env, skey, st, why, detail);
     }
     if (order.status === "ready" && !st.finalized) {
       await acme.finalize(st.finalize, der);
@@ -200,16 +206,17 @@ async function advance(env, uid, der, opts) {
     } else if (order.status === "pending") {
       const az = await acme.getAuthz(st.authz);
       const dch = (az.challenges || []).find((c) => c.type === "dns-01");
-      if (az.status === "invalid") return fail(env, skey, st, "validation_failed" + (tail(dch && dch.error && dch.error.type) ? "_" + tail(dch.error.type) : ""));
+      if (az.status === "invalid") return fail(env, skey, st, "validation_failed" + (tail(dch && dch.error && dch.error.type) ? "_" + tail(dch.error.type) : ""), detailOf(dch));
       if (az.status === "pending") {
         const ch = dch;
         if (!ch || typeof ch.token !== "string") return fail(env, skey, st, "no_dns01");
         if (!st.txtId) {
           st.txtId = await addTxt(env, `${uid}.${ACME_BASE}`, await acme.dnsValue(ch.token));
+          st.txtAt = opts.clock();
           await kv.put("txt:" + st.txtId, JSON.stringify({ t }), { expirationTtl: 2 * 86400 });
           await save();
         }
-        if (!st.started) {
+        if (!st.started && opts.clock() - (st.txtAt || 0) >= opts.settleMs) {
           await acme.startChallenge(ch.url);
           st.started = true; await save();
         }
@@ -220,7 +227,7 @@ async function advance(env, uid, der, opts) {
   }
 }
 
-const REAL = { now: () => Math.floor(Date.now() / 1000), clock: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), budgetMs: BUDGET_MS };
+const REAL = { now: () => Math.floor(Date.now() / 1000), clock: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), budgetMs: BUDGET_MS, settleMs: SETTLE_MS };
 
 export async function cert(request, env, o = {}) {
   const opts = { ...REAL, ...o };
@@ -251,7 +258,7 @@ export async function cert(request, env, o = {}) {
   }
   if (r.cert) return json(200, { uid, base, cert: r.cert });
   if (r.pending) return json(200, { uid, base, status: "pending", retry_after: RETRY_AFTER });
-  return json(r.status || 502, r.reason ? { error: r.error, reason: r.reason } : { error: r.error });
+  return json(r.status || 502, r.reason ? (r.detail ? { error: r.error, reason: r.reason, detail: r.detail } : { error: r.error, reason: r.reason }) : { error: r.error });
 }
 
 // Daily: remove any TXT record whose order never finished (older than 2 hours).
