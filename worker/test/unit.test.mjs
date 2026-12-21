@@ -237,6 +237,10 @@ test("gatekeeper keys: forwarded by the page path, answers mapped, other origins
     "AAAABBBBCCCCDDDDEEEEFFFFGGGG": [403, { error: "expired" }],
     "HHHHJJJJKKKKMMMMNNNNPPPPQQQQ": [403, { error: "not authorised" }],
     "RRRRSSSSTTTTVVVVWWWWXXXXYYYY": [200, { latest: "0", build: 0, current: true, label: "rfx-sam", tester: "Sam", expires: 1797073784 }],
+    "DDDD666677778888999900001111": [200, { latest: "0.1.4", build: 12, url: "https://alpha.vectordrift.io/download/TOKtoken12345678",
+                                           installer: { url: "https://alpha.vectordrift.io/download/TOKtoken12345678?a=dmg", name: "ReframeX-0.1.4.dmg" } }],
+    "EEEE666677778888999900001111": [200, { latest: "0.1.4", build: 12, url: "https://alpha.vectordrift.io/download/TOKtoken12345678",
+                                           installer: { url: "https://evil.example/download/TOKtoken12345678?a=dmg" } }],
     "5555666677778888999900001111": [200, { latest: "1", build: 1, url: "https://evil.example/download/x" }],
   };
   globalThis.fetch = async (url, init = {}) => {
@@ -263,6 +267,10 @@ test("gatekeeper keys: forwarded by the page path, answers mapped, other origins
     assert.equal(nb.status, 503); assert.deepEqual(await nb.json(), { error: "no build", tester: "Sam", label: "rfx-sam", until: 1797073784 });
     const evil = await check(post(JSON.stringify({ key: "5555-6666-7777-8888-9999-0000-1111" })), env());
     assert.equal(evil.status, 503, "a download link on any other host is never passed on");
+    const dmg = await check(post(JSON.stringify({ key: "DDDD-6666-7777-8888-9999-0000-1111" })), env());
+    assert.equal((await dmg.json()).url, "/download/gk/TOKtoken12345678?a=dmg", "a build with a .dmg serves the .dmg");
+    const evilDmg = await check(post(JSON.stringify({ key: "EEEE-6666-7777-8888-9999-0000-1111" })), env());
+    assert.equal((await evilDmg.json()).url, "/download/gk/TOKtoken12345678", "an installer link on another host is ignored");
     // a staging gatekeeper is allowed by name, anything else is refused before any request is made
     assert.equal((await check(post(JSON.stringify({ key: "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG" })), env({ GATEKEEPER_URL: "https://evil.example" }))).status, 503);
     const down = await check(post(JSON.stringify({ key: "2222-3333-4444-5555-6666-7777-8888" })), env());
@@ -281,6 +289,8 @@ test("gatekeeper download: streamed through this site, file name without 'alpha'
     if (String(url) === "https://alpha.vectordrift.io/download/GoodToken1234567890")
       return new Response("PKGBYTES", { status: 200, headers: { "content-type": "application/octet-stream", "content-length": "8",
         "content-disposition": 'attachment; filename="ReframeX-alpha-0.1.0-alpha1.pkg"' } });
+    if (String(url) === "https://alpha.vectordrift.io/download/GoodToken1234567890?a=dmg")
+      return new Response("DMGBYTES", { status: 200, headers: { "content-disposition": 'attachment; filename="ReframeX-0.1.4.dmg"' } });
     if (String(url).startsWith("https://alpha.vectordrift.io/download/")) return new Response("gone", { status: 410 });
     return before(url, init);
   };
@@ -289,34 +299,15 @@ test("gatekeeper download: streamed through this site, file name without 'alpha'
     const ok = await gkDownload(new Request("https://reframex.jonsimo.com/download/gk/GoodToken1234567890"), env(), "GoodToken1234567890");
     assert.equal(ok.status, 200); assert.equal(await ok.text(), "PKGBYTES");
     assert.equal(ok.headers.get("content-disposition"), 'attachment; filename="ReframeX-0.1.0.pkg"');
+    const dmg = await gkDownload(new Request("https://x/download/gk/GoodToken1234567890?a=dmg"), env(), "GoodToken1234567890");
+    assert.equal(await dmg.text(), "DMGBYTES");
+    assert.equal(dmg.headers.get("content-disposition"), 'attachment; filename="ReframeX-0.1.4.dmg"');
+    assert.equal((await gkDownload(new Request("https://x/download/gk/GoodToken1234567890?a=zip"), env(), "GoodToken1234567890")).status, 404);
     assert.equal((await gkDownload(new Request("https://x/download/gk/OldToken1234567890"), env(), "OldToken1234567890")).status, 410);
     assert.equal((await gkDownload(new Request("https://x/download/gk/a%2Fb"), env(), "../x")).status, 404);
     assert.equal(cleanName("ReframeX alpha.pkg"), "ReframeX.pkg");
     assert.equal(cleanName("evil.exe"), "ReframeX.pkg");
-  } finally { globalThis.fetch = before; }
-});
-
-test("gatekeeper disk image: offered when the release has one, streamed with ?a=dmg; without one the .pkg as before", async () => {
-  const before = globalThis.fetch;
-  const pkg = "https://alpha.vectordrift.io/download/DmgToken12345678", bad = "https://alpha.vectordrift.io/download/BadToken12345678";
-  const GK = {
-    "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK": { latest: "0.1.4", build: 12, url: pkg, installer: { url: pkg + "?a=dmg", sha256: "b".repeat(64), name: "ReframeX-0.1.4.dmg" } },
-    "AAAABBBBCCCCDDDDEEEEFFFFGGGG": { latest: "0.1.4", build: 12, url: bad, installer: { url: bad + "?a=zip" } },
-  };
-  globalThis.fetch = async (url, init = {}) => {
-    const u = String(url);
-    if (u === "https://alpha.vectordrift.io/check") return new Response(JSON.stringify(GK[JSON.parse(init.body).key]), { status: 200 });
-    if (u === pkg + "?a=dmg") return new Response("DMGBYTES", { status: 200, headers: { "content-disposition": 'attachment; filename="ReframeX-0.1.4.dmg"' } });
-    return before(url, init);
-  };
-  try {
-    const { gkDownload, cleanName } = await import("../src/index.js");
-    const j = await (await check(post(JSON.stringify({ key: "K7QM-2XPA-9DTH-W3NB-HFJ6-R8CE-5VYK" })), env())).json();
-    assert.equal(j.url, "/download/gk/DmgToken12345678?a=dmg");
-    assert.equal((await check(post(JSON.stringify({ key: "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG" })), env())).status, 503, "only ?a=dmg is passed on");
-    const d = await gkDownload(new Request("https://reframex.jonsimo.com/download/gk/DmgToken12345678?a=dmg"), env(), "DmgToken12345678");
-    assert.equal(await d.text(), "DMGBYTES"); assert.equal(d.headers.get("content-disposition"), 'attachment; filename="ReframeX-0.1.4.dmg"');
-    assert.equal(cleanName("ReframeX-alpha-0.1.4.dmg"), "ReframeX-0.1.4.dmg");
+    assert.equal(cleanName("evil.exe", "dmg"), "ReframeX.dmg");
   } finally { globalThis.fetch = before; }
 });
 
