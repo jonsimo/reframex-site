@@ -114,13 +114,13 @@
   /* Hover (or keyboard focus) on the box: the four corners flicker like a sight locking on and close in to hug the box (Jon 05:43)
      (Jon 00:24). Leaving eases them back out. Reduced motion: they still move in, without the flicker. */
   .ret{transition:transform .38s cubic-bezier(.22,1,.36,1)}
-  .frame:hover .ret,.frame:focus-within .ret{animation:retLock .42s step-end 1}
-  .frame:hover .ret.tl,.frame:focus-within .ret.tl{transform:translate(17px,17px)}
-  .frame:hover .ret.tr,.frame:focus-within .ret.tr{transform:translate(-17px,17px)}
-  .frame:hover .ret.bl,.frame:focus-within .ret.bl{transform:translate(17px,-17px)}
-  .frame:hover .ret.br,.frame:focus-within .ret.br{transform:translate(-17px,-17px)}
+  .frame:hover .ret,.frame:has(input:focus,.btn:focus-visible) .ret{animation:retLock .42s step-end 1}
+  .frame:hover .ret.tl,.frame:has(input:focus,.btn:focus-visible) .ret.tl{transform:translate(17px,17px)}
+  .frame:hover .ret.tr,.frame:has(input:focus,.btn:focus-visible) .ret.tr{transform:translate(-17px,17px)}
+  .frame:hover .ret.bl,.frame:has(input:focus,.btn:focus-visible) .ret.bl{transform:translate(17px,-17px)}
+  .frame:hover .ret.br,.frame:has(input:focus,.btn:focus-visible) .ret.br{transform:translate(-17px,-17px)}
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
-  @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:focus-within .ret{animation:none} }
+  @media (prefers-reduced-motion:reduce){ .frame:hover .ret,.frame:has(input:focus,.btn:focus-visible) .ret{animation:none} }
   /* the key box (see THE ENTRANCE above): revealed from its middle outwards, then its contents and corners flicker on */
   /* the key box (Jon 04:23 "lacklustre"): it speaks the logo's language. The four corners flicker on together at the
      box's centre and spread out to frame it, past their spot and back, blinking once as they lock (a viewfinder
@@ -148,7 +148,8 @@
         padding:0 12px; color:var(--amb); caret-color:var(--amb); font:14px ui-monospace,"SF Mono",Menlo,monospace; outline:none}
   input::placeholder{color:#5d5d5d; font-family:Inter,-apple-system,system-ui,sans-serif}
   input:focus{border-color:var(--amb)}
-  .btn{flex:0 0 auto; height:38px; padding:0 20px; border:0; border-radius:5px; background:var(--amb); color:#0a0a0a;
+  /* one width for both buttons: Download takes the exact place of "Get the build", so the pointer stays on it */
+  .btn{flex:0 0 auto; min-width:126px; justify-content:center; height:38px; padding:0 20px; border:0; border-radius:5px; background:var(--amb); color:#0a0a0a;
        font:600 14px Inter,-apple-system,system-ui,sans-serif; display:inline-flex; align-items:center;
        white-space:nowrap; cursor:pointer; text-decoration:none}
   /* Jon 04:50: hover fades to an outline (amber text and stroke on black); pressing snaps back to the solid button.
@@ -161,7 +162,7 @@
   .btn[disabled],.btn[disabled]:hover{background:#4a3a14; color:#8a7440; box-shadow:none; cursor:default}
   .done{display:none}
   .val{flex:1 1 auto; min-width:0; font-size:14px; color:var(--amb); font-feature-settings:"tnum" 1;
-       height:38px; line-height:38px; padding:0 13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}   /* a long name ends in an ellipsis */
+       height:38px; line-height:38px; padding:0 13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; outline:none}   /* a long name ends in an ellipsis */
   .box.ok form{display:none} .box.ok .done{display:flex}
   .foot{display:flex; justify-content:space-between; gap:16px; margin-top:16px; font-size:12px; letter-spacing:.04em;
         color:var(--dim); line-height:normal}
@@ -206,7 +207,7 @@
     </form>
     <div class="done">
       <span class="lab">Token Key</span>
-      <span class="val" id="until"></span>
+      <span class="val" id="until" tabindex="-1"></span>
       <a class="btn" id="dl" href="#" download>Download</a>
     </div>
     <p class="deskonly">Visit site on desktop to download ReframeX</p>
@@ -323,9 +324,10 @@
     until.textContent='Tester \u201C'+(j.tester||nameFromLabel(j.label)||testerName(key)||'Friend')+'\u201D Key';   // instead of "Valid until" (Jon 05:55); no "Alpha" (M366)
     dl.href=j.url;
     k.value='';
-    say(STAMP,false);
+    var v=/^\d+\.\d+\.\d+/.exec(j.version||'');         // numbers only: testers never see a pre-release suffix (M366)
+    say(v?'ReframeX for Adobe Premiere v'+v[0]:STAMP,false);
     box.classList.add('ok');
-    dl.focus();
+    until.focus();   // not the button: that left its focus ring on and the corners locked. Tab goes on to Download
   });
 })();
 
