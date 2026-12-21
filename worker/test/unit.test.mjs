@@ -296,6 +296,30 @@ test("gatekeeper download: streamed through this site, file name without 'alpha'
   } finally { globalThis.fetch = before; }
 });
 
+test("gatekeeper disk image: offered when the release has one, streamed with ?a=dmg; without one the .pkg as before", async () => {
+  const before = globalThis.fetch;
+  const pkg = "https://alpha.vectordrift.io/download/DmgToken12345678", bad = "https://alpha.vectordrift.io/download/BadToken12345678";
+  const GK = {
+    "K7QM2XPA9DTHW3NBHFJ6R8CE5VYK": { latest: "0.1.4", build: 12, url: pkg, installer: { url: pkg + "?a=dmg", sha256: "b".repeat(64), name: "ReframeX-0.1.4.dmg" } },
+    "AAAABBBBCCCCDDDDEEEEFFFFGGGG": { latest: "0.1.4", build: 12, url: bad, installer: { url: bad + "?a=zip" } },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u === "https://alpha.vectordrift.io/check") return new Response(JSON.stringify(GK[JSON.parse(init.body).key]), { status: 200 });
+    if (u === pkg + "?a=dmg") return new Response("DMGBYTES", { status: 200, headers: { "content-disposition": 'attachment; filename="ReframeX-0.1.4.dmg"' } });
+    return before(url, init);
+  };
+  try {
+    const { gkDownload, cleanName } = await import("../src/index.js");
+    const j = await (await check(post(JSON.stringify({ key: "K7QM-2XPA-9DTH-W3NB-HFJ6-R8CE-5VYK" })), env())).json();
+    assert.equal(j.url, "/download/gk/DmgToken12345678?a=dmg");
+    assert.equal((await check(post(JSON.stringify({ key: "AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG" })), env())).status, 503, "only ?a=dmg is passed on");
+    const d = await gkDownload(new Request("https://reframex.jonsimo.com/download/gk/DmgToken12345678?a=dmg"), env(), "DmgToken12345678");
+    assert.equal(await d.text(), "DMGBYTES"); assert.equal(d.headers.get("content-disposition"), 'attachment; filename="ReframeX-0.1.4.dmg"');
+    assert.equal(cleanName("ReframeX-alpha-0.1.4.dmg"), "ReframeX-0.1.4.dmg");
+  } finally { globalThis.fetch = before; }
+});
+
 // ── M496: /link/* is forwarded to the reframex-link Worker ───────────────────────────────────────────────────────
 test("/link/cert: 503 until the LINK binding exists; then the request goes to it and its answer comes back with the security headers", async () => {
   const mk = () => new Request("https://reframex.jonsimo.com/link/cert", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });

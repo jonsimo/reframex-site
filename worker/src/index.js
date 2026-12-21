@@ -161,14 +161,16 @@ async function gatekeeperCheck(rawKey, env) {
   const who = { tester: typeof j.tester === "string" ? j.tester.slice(0, 80) : null,
                 label: typeof j.label === "string" ? j.label.slice(0, 80) : null,
                 until: Number.isSafeInteger(j.expires) ? j.expires : null };
-  if (typeof j.url !== "string") return json(503, { error: "no build", ...who });
+  // the disk image (installer + panel file) when the release has one, else the .pkg alone
+  const dmg = j.installer && typeof j.installer.url === "string" ? j.installer.url : null;
+  if (typeof (dmg || j.url) !== "string") return json(503, { error: "no build", ...who });
   let u;
-  try { u = new URL(j.url); } catch { return json(503, { error: "gatekeeper unavailable" }); }
+  try { u = new URL(dmg || j.url); } catch { return json(503, { error: "gatekeeper unavailable" }); }
   if (!GK_ORIGINS.test(u.origin) || !u.pathname.startsWith("/download/")) return json(503, { error: "gatekeeper unavailable" });
   const tok = u.pathname.slice("/download/".length);
-  if (!GK_TOKEN.test(tok) || u.search) return json(503, { error: "gatekeeper unavailable" });
+  if (!GK_TOKEN.test(tok) || u.search !== (dmg ? "?a=dmg" : "")) return json(503, { error: "gatekeeper unavailable" });
   // M366: the tester downloads from this site, so the gatekeeper's address never shows in their browser
-  return json(200, { ok: true, url: `/download/gk/${tok}`, version: typeof j.latest === "string" ? j.latest : null,
+  return json(200, { ok: true, url: `/download/gk/${tok}${dmg ? "?a=dmg" : ""}`, version: typeof j.latest === "string" ? j.latest : null,
                      build: Number.isSafeInteger(j.build) ? j.build : null, ...who });
 }
 
@@ -183,12 +185,13 @@ export async function gkDownload(request, env, tok) {
   const base = (env.GATEKEEPER_URL || GATEKEEPER).replace(/\/+$/, "");
   if (!GK_ORIGINS.test(base)) return json(503, { error: "not configured" });
   let r;
-  try { r = await fetch(`${base}/download/${tok}`, { method: "GET" }); }
+  const wantDmg = new URL(request.url).searchParams.get("a") === "dmg";
+  try { r = await fetch(`${base}/download/${tok}${wantDmg ? "?a=dmg" : ""}`, { method: "GET" }); }
   catch { return json(503, { error: "gatekeeper unavailable" }); }
   if (!r.ok || !r.body) return json(r.status === 404 || r.status === 403 || r.status === 410 ? r.status : 503,
                                      { error: r.status === 429 ? "slow down" : "link expired or not valid" });
   const m = /filename="?([^";]+)"?/i.exec(r.headers.get("content-disposition") || "");
-  const name = cleanName(m ? m[1] : "ReframeX.pkg");
+  const name = cleanName(m ? m[1] : wantDmg ? "ReframeX.dmg" : "ReframeX.pkg");
   const h = new Headers({ "content-type": r.headers.get("content-type") || "application/octet-stream",
                           "content-disposition": `attachment; filename="${name}"`, "cache-control": "no-store" });
   const len = r.headers.get("content-length");
@@ -197,7 +200,7 @@ export async function gkDownload(request, env, tok) {
 }
 export function cleanName(n) {
   const s = String(n).replace(/[^\w.\- ]/g, "").replace(/[ ._-]*alpha[0-9]*/gi, "").replace(/^[ ._-]+/, "");
-  return /\.pkg$/i.test(s) && s.length > 4 ? s : "ReframeX.pkg";
+  return /\.(pkg|dmg)$/i.test(s) && s.length > 4 ? s : /\.dmg$/i.test(s) ? "ReframeX.dmg" : "ReframeX.pkg";
 }
 
 // M496: /link/* goes to the reframex-link Worker through the LINK service binding. Nothing is read or logged here.
