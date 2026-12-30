@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Jon Simo Inc. All rights reserved.
 // The tester form at /form#<code>. The page (site/form.html) holds no questions: it asks here.
 //   POST /form/open  {"code":"…"}                          200 {"form":{…}}, without where the answers go
-//   POST /form/send  {"code","ref","answers","other"} 200 {"ok":true} once Google Forms has said it is saved
+//   POST /form/send  {"code","answers","other"} 200 {"ok":true} once Google Forms has said it is saved
 //   403 {"error":"code"} · 400 {"error":"bad request"} or {"error":"missing","id"} · 429 · 503 {"error":"not configured"}
 //   502 {"error":"not saved"}: Google refused it · 504 {"error":"unsure"}: no answer in time, it may be saved. The page
-//   keeps the answers and tries again with the same ref, so a double shows up as one ref twice.
+//   keeps the answers and can try again, so a double shows up as the same answers twice.
 // Answers go straight on to Jon's Google Form. Nothing is kept or logged here.
 import { DATA } from "./form-data.js";
 
@@ -37,47 +37,59 @@ export async function unseal(data, code) {   // the form, or null for a wrong co
 const tidy = (v, max) => (typeof v === "string"
   ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim().slice(0, max).trim() : "");
 
-// Is this question on, given the answers? A question that is off is never sent on, whatever the page sent.
-const on = (i, answers) => {
-  const is = ([id, v]) => Object.hasOwn(answers, id) && answers[id] === v;
-  return (!i.when || is(i.when)) && (!i.unless || !is(i.unless));
-};
+// The form is Google's own shape: steps (its sections) in order. A step can say what comes after it (next), and a question
+// where each of its answers leads (to: {answer: step}); -1 sends the form. path() is the steps a person's answers lead
+// through. Only what is on it is checked and sent. A step marked inline opens under the question that leads to it, so it is
+// passed over until that question is answered. site/form.html has the same function: change both.
+const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
+export function path(steps, answers) {
+  const seen = [];
+  let n = 0;
+  while (n >= 0 && n < steps.length && !seen.includes(n)) {
+    seen.push(n);
+    let go, asks = false;
+    for (const i of steps[n].items) if (i.to) { asks = true; const a = own(answers, i.id); go = (typeof a === "string" ? own(i.to, a) : undefined) ?? go; }
+    if (go === undefined) { go = steps[n].next ?? n + 1; if (asks) while (steps[go]?.inline) go++; }
+    n = go;
+  }
+  return seen;
+}
+
+const oneLine = (v) => tidy(v, SHORT).replace(/\n+/g, " ");
+const list = (a) => [...new Set(Array.isArray(a) ? a : a === undefined || a === "" ? [] : [a])];
 
 // The answers as Google Forms fields, checked against the form: [[field, value], …], or {missing: id} / {bad: id}.
 export function fields(form, body) {
-  const to = form.to.entries, out = [];
-  const put = (key, v) => out.push(["entry." + to[key], v]);
-  const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
-  const others = body.other && typeof body.other === "object" ? body.other : {};
-  const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
-  for (const step of form.steps) {
-    for (const i of step.items) {
-      if (!on(i, answers)) continue;
-      const a = own(answers, i.id);
-      if (i.type === "text" || i.type === "long") {
-        const t = tidy(a, i.type === "long" ? LONG : SHORT);
-        if (t) put(i.id, i.type === "text" ? t.replace(/\n+/g, " ") : t);
-        else if (i.req) return { missing: i.id };
-      } else if (i.type === "rate") {
-        for (const r of i.rows) {
-          const c = a && typeof a === "object" ? own(a, r) : undefined;
-          if (c === undefined && !i.req) continue;
-          if (c === undefined) return { missing: i.id };
-          if (!i.cols.includes(c)) return { bad: i.id };
-          put(`${i.id}/${r}`, c);
-        }
-      } else {
-        const picked = [...new Set(i.type === "many" ? (Array.isArray(a) ? a : []) : a === undefined || a === "" ? [] : [a])];
-        if (!picked.every((v) => i.opts.includes(v))) return { bad: i.id };
-        const o = i.other ? tidy(own(others, i.id), SHORT).replace(/\n+/g, " ") : "";
-        if (!picked.length && !o) { if (i.req) return { missing: i.id }; continue; }
-        if (i.type !== "many" && picked.length && o) return { bad: i.id };
-        for (const v of picked) put(i.id, v);
-        if (o) { put(i.id, "__other_option__"); out.push([`entry.${to[i.id]}.other_option_response`, o]); }
+  const out = [], answers = body.answers, on = path(form.steps, answers);
+  for (const i of on.flatMap((n) => form.steps[n].items)) {
+    if (i.type === "note") continue;
+    const a = own(answers, i.id), entry = form.to.entries[i.id].map((n) => "entry." + n), start = out.length;
+    if (i.type === "text" || i.type === "long") {
+      const t = i.type === "long" ? tidy(a, LONG) : oneLine(a);
+      if (t) out.push([entry[0], t]);
+    } else if (i.type === "date" || i.type === "time") {
+      if (a !== undefined && a !== "") {
+        const m = (i.type === "date" ? /^(\d{4})-(\d\d)-(\d\d)$/ : /^(\d\d):(\d\d)$/).exec(a);
+        if (!m) return { bad: i.id };
+        (i.type === "date" ? ["_year", "_month", "_day"] : ["_hour", "_minute"]).forEach((k, n) => out.push([entry[0] + k, String(Number(m[n + 1]))]));
       }
+    } else if (i.type === "rate" || i.type === "rates") {
+      for (const [n, r] of i.rows.entries()) {
+        const got = list(own(a, r));
+        if (!got.every((v) => i.cols.includes(v)) || (i.type === "rate" && got.length > 1)) return { bad: i.id };
+        if (i.req && !got.length) return { missing: i.id };
+        for (const v of got) out.push([entry[n], v]);
+      }
+    } else {
+      const got = list(a), o = i.other ? oneLine(own(body.other, i.id)) : "";
+      if (!got.every((v) => i.opts.includes(v)) || (i.type !== "many" && got.length + (o ? 1 : 0) > 1)) return { bad: i.id };
+      for (const v of got) out.push([entry[0], v]);
+      if (o) out.push([entry[0], "__other_option__"], [entry[0] + ".other_option_response", o]);
     }
+    if (i.req && out.length === start) return { missing: i.id };
   }
-  put("ref", /^[0-9a-z]{6,20}$/.test(body.ref) ? body.ref : "none");
+  // Google only takes a form of several sections as finished when it is told which ones were gone through.
+  out.push(["fvv", "1"], ["pageHistory", on.join(",")]);
   return { list: out };
 }
 
@@ -94,10 +106,10 @@ async function run(what, body, env) {   // {status, body}
   const form = await unseal(data, body.code);
   if (!form) return { status: 403, body: { error: "code" } };
   if (what === "open") { const { to, ...open } = form; return { status: 200, body: { form: open } }; }
-  if (!/^[\w-]{20,100}$/.test(form.to?.id || "") || !/^[\w-]{8,}$/.test(form.to.mark || "")) return { status: 503, body: { error: "not configured" } };
+  if (!/^[\w-]{20,100}$/.test(form.to?.id || "") || !(typeof form.to.mark === "string" && form.to.mark.trim().length >= 8)) return { status: 503, body: { error: "not configured" } };
   const f = fields(form, body);
   if (!f.list) return { status: 400, body: f.missing ? { error: "missing", id: f.missing } : { error: "bad request" } };
-  if (f.list.some(([k]) => !/^entry\.\d+(\.other_option_response)?$/.test(k))) return { status: 503, body: { error: "not configured" } };
+  if (f.list.some(([k]) => !/^(entry\.\d+(\.other_option_response|_(year|month|day|hour|minute))?|fvv|pageHistory)$/.test(k))) return { status: 503, body: { error: "not configured" } };
   try {
     const r = await fetch(`https://docs.google.com/forms/d/e/${form.to.id}/formResponse`, {
       method: "POST", body: new URLSearchParams(f.list), redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });

@@ -53,7 +53,7 @@
   .help{color:var(--cap); font-size:13px; line-height:18px; letter-spacing:-.004em; margin-top:2px; text-wrap:pretty}
   fieldset,.q{border:0; margin-top:28px; min-width:0}
   h1+fieldset,h1+.q{margin-top:20px} h1+.help+fieldset,h1+.help+.q{margin-top:22px}
-  legend,.q>label{display:block; font-weight:600; color:#e9e4da; padding:0; text-wrap:balance}
+  legend,.name,.q>label{display:block; font-weight:600; color:#e9e4da; padding:0; text-wrap:balance}
   .any{white-space:nowrap; font-weight:400; color:var(--cap); font-size:13px; margin-left:6px}
   .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
   .chip{position:relative; display:flex}
@@ -63,10 +63,11 @@
   @media (hover:hover){ .chip:hover span{border-color:var(--amb)} }
   .chip input:checked+span{background:var(--amb); border-color:var(--amb); color:#0a0a0a; -webkit-text-stroke:.35px}   /* bolder without getting wider: nothing moves when you pick */
   .chip input:focus-visible+span{outline:2px solid var(--amb); outline-offset:3px}
-  .part{display:flow-root} .vh{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
-  .wide{display:grid; grid-template-columns:1fr 1fr; margin-top:0} .wide .chip span{width:100%; justify-content:center; min-height:46px}
+  .part{display:flow-root} .part>.help:first-child{margin-top:20px} .part>.help+*{margin-top:18px} .vh{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .wide{display:grid; grid-template-columns:1fr 1fr} .vh+.chips{margin-top:0} .wide .chip span{width:100%; justify-content:center; min-height:46px}
   /* the ratings: one row each, four equal parts */
-  .rates{margin-top:16px; display:grid; gap:14px}
+  .seg.chips{display:flex} .num .chip{flex:1 0 44px} .num .chip span{width:100%; justify-content:center; padding:8px 2px} .ends{display:flex; justify-content:space-between; gap:16px; margin-top:5px}
+  .rates{margin-top:12px; display:grid; gap:14px}
   .rate{border:0; margin:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px}
   .rate legend{font-weight:400; margin-bottom:6px}
   .seg{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px}
@@ -77,6 +78,7 @@
   select{appearance:none; -webkit-appearance:none; padding-right:40px; cursor:pointer;
        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ffa60c' stroke-width='1.6'/%3E%3C/svg%3E");
        background-repeat:no-repeat; background-position:right 14px center}
+  input[type=date],input[type=time]{color-scheme:dark; width:auto; min-width:170px}
   input.t:focus,textarea:focus,select:focus{border-color:var(--amb)}
   .err{color:var(--red); font-size:13px; line-height:18px; margin-top:6px}
   .nav{display:flex; align-items:center; gap:18px; margin-top:28px}
@@ -123,26 +125,40 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
   function store(k,v){ try{ v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
   // Only answers that this version of the form still has: a draft can be older than the questions.
-  function fit(d){ F.steps.forEach(function(s){ s.items.forEach(function(q){ var a=d.answers[q.id], one=function(v){ return q.opts.indexOf(v)>=0; };
-      if(q.type==='rate'){ var r={}; q.rows.forEach(function(k){ if(a&&q.cols.indexOf(a[k])>=0) r[k]=a[k]; }); a=r; }
-      else if(q.type==='many') a=Array.isArray(a)?a.filter(one):[];
-      else if(q.type==='text'||q.type==='long') a=typeof a==='string'?a:'';
-      else a=one(a)?a:'';
-      d.answers[q.id]=a; if(!q.other||typeof d.other[q.id]!=='string') delete d.other[q.id]; }); });
-    return d; }
-  function newRef(){ var a=new Uint8Array(10), s=''; crypto.getRandomValues(a); a.forEach(function(b){ s+=(b%36).toString(36); }); return s; }
+  function fit(d){ var a={}, o={}; F.steps.forEach(function(s){ s.items.forEach(function(q){ var v=d.answers[q.id], r={};
+      function one(x){ return q.opts.indexOf(x)>=0; }
+      if(q.type==='note') return;
+      if(q.type==='rate'||q.type==='rates'){ q.rows.forEach(function(k){ var x=v&&v[k];
+          if(q.type==='rate'){ if(q.cols.indexOf(x)>=0) r[k]=x; } else if(Array.isArray(x)) r[k]=x.filter(function(y){ return q.cols.indexOf(y)>=0; }); }); a[q.id]=r; }
+      else if(q.type==='many') a[q.id]=Array.isArray(v)?v.filter(one):[];
+      else if(q.opts) a[q.id]=one(v)?v:'';
+      else a[q.id]=typeof v==='string'?v:'';
+      if(q.other&&typeof d.other[q.id]==='string') o[q.id]=d.other[q.id]; }); });
+    d.answers=a; d.other=o; return d; }
   function blank(){ var me=load(ME)||{}, a={}; for(var k in me) if(typeof me[k]==='string') a[k]=me[k];
-    return {ref:newRef(), step:0, answers:a, other:{}}; }
+    return {step:0, answers:a, other:{}}; }
   function draft(){ var d=load(KEY);
-    return d&&typeof d==='object'&&typeof d.ref==='string'&&d.answers&&typeof d.answers==='object'&&d.other&&typeof d.other==='object'?d:blank(); }
+    return d&&typeof d==='object'&&d.answers&&typeof d.answers==='object'&&d.other&&typeof d.other==='object'?d:blank(); }
   function keep(){ store(KEY,D); }
 
   function el(t,p){ var e=document.createElement(t), i; p=p||{};
     for(i in p){ if(i==='class') e.className=p[i]; else if(i==='text') e.textContent=p[i]; else if(i in e&&i!=='list') e[i]=p[i]; else e.setAttribute(i,p[i]); }
     for(i=2;i<arguments.length;i++) if(arguments[i]) e.append(arguments[i]); return e; }
-  // Is a question on? when / unless name another question and the answer that turns it on or off.
-  function on(q){ function is(c){ return D.answers[c[0]]===c[1]; } return (!q.when||is(q.when))&&(!q.unless||!is(q.unless)); }
-  function live(){ var out=[]; F.steps.forEach(function(s){ out=out.concat(s.items.filter(on)); }); return out; }
+  /* ── the way through ── the form is Google's own shape: steps in order, a step can say what comes after it (next), a
+     question where each answer leads (to). -1 sends. An inline step opens under the question that leads to it instead of
+     being a page. worker/src/form.js has the same function: change both. */
+  function path(steps,answers){ var seen=[], n=0;
+    while(n>=0&&n<steps.length&&seen.indexOf(n)<0){ seen.push(n); var go, asks=false; go=undefined;
+      steps[n].items.forEach(function(i){ if(!i.to) return; asks=true; var a=answers[i.id];
+        if(typeof a==='string'&&Object.prototype.hasOwnProperty.call(i.to,a)) go=i.to[a]; });
+      if(go===undefined){ go=steps[n].next===undefined?n+1:steps[n].next; if(asks) while(steps[go]&&steps[go].inline) go++; }
+      n=go; }
+    return seen; }
+  function on(n){ return path(F.steps,D.answers).indexOf(n)>=0; }
+  function pages(){ return path(F.steps,D.answers).filter(function(n){ return !F.steps[n].inline; }); }
+  function parts(n){ var out=[]; while(F.steps[++n]&&F.steps[n].inline) out.push(n); return out; }        // the steps that can open on page n
+  function live(from){ var out=[]; (from===undefined?path(F.steps,D.answers):[from].concat(parts(from)).filter(on)).forEach(function(n){ out=out.concat(F.steps[n].items); });
+    return out.filter(function(q){ return q.type!=='note'; }); }
 
   /* ── THE WINDOW ── its height always follows its contents: a new page glides there, anything that opens in place grows by
      itself (fold) and the window keeps up with it. A change half-way just heads for the new height from where it is. */
@@ -153,14 +169,15 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   function glide(){ clearTimeout(glideT); box.classList.add('glide'); glideT=setTimeout(function(){ box.classList.remove('glide'); },460); }
   var SIZE=['height','marginTop','paddingTop','paddingBottom','borderTopWidth','borderBottomWidth','opacity'];
   function size(e,none){ var c=getComputedStyle(e), o={minHeight:0,overflow:'hidden'}; SIZE.forEach(function(k){ o[k]=none?0:c[k]; }); if(!none) o.height=e.getBoundingClientRect().height+'px'; return o; }
-  function fold(e,show){                                   // opens or closes something in place; press again half-way and it turns back
+  function fold(e,show,then){                                   // opens or closes something in place; press again half-way and it turns back
     var run=e._fold; if(show===(run?run.show:!e.hidden)) return;
-    if(still.matches||!e.animate){ e.hidden=!show; return; }
+    if(still.matches||!e.animate){ e.hidden=!show; if(then) then(); return; }
     var from=size(e,e.hidden); if(run){ run.a.onfinish=null; run.a.cancel(); }
     e.hidden=false;
     var a=e.animate([from,size(e,!show)],{duration:Math.min(460,250+e.scrollHeight*.3),easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
-    e._fold={a:a,show:show}; a.onfinish=function(){ e._fold=null; e.hidden=!show; a.cancel(); };
+    e._fold={a:a,show:show}; a.onfinish=function(){ e._fold=null; e.hidden=!show; a.cancel(); if(then) then(); };
   }
+  function see(e){ e.scrollIntoView({block:'nearest',behavior:still.matches?'auto':'smooth'}); }
   // The second half of a double press must not land on the page that has just come in under it.
   addEventListener('click',function(e){ if(!e.isTrusted||!e.detail) return;
     if(performance.now()-swap.t<450&&Math.abs(e.clientX-swap.x)<12&&Math.abs(e.clientY-swap.y)<12){ e.preventDefault(); e.stopPropagation(); return; }
@@ -182,32 +199,33 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   function chip(kind,name,v,on,label){ var i=el('input',{type:kind,name:name,value:v}); i.checked=on;
     return el('label',{class:'chip'},i,el('span',{text:label||v})); }
   // A question nobody has to answer can be un-picked: press the picked one again.
-  function unpick(set,q){ var was=null; function now(){ return set.querySelector('input:checked'); } was=now();
-    set.addEventListener('change',function(){ was=now(); });
-    if(!q.req) set.addEventListener('click',function(e){ var i=e.target; if(i.type!=='radio'||i!==was) return;
+  function unpick(set,q){ var was=null, at=-1e9; function now(){ return set.querySelector('input:checked'); } was=now();
+    set.addEventListener('change',function(){ was=now(); at=performance.now(); });
+    if(!q.req) set.addEventListener('click',function(e){ var i=e.target; if(i.type!=='radio'||i!==was||performance.now()-at<450) return;
       i.checked=false; was=null; i.dispatchEvent(new Event('change',{bubbles:true})); }); }
   function err(t){ return el('p',{class:'err',role:'alert',text:t,hidden:true}); }
   function bad(w,on){ w.classList.toggle('bad',on); fold(w.querySelector('.err'),on); }
   function question(q){
     var id='q-'+q.id, a=D.answers[q.id], w, i;
-    if(q.type==='text'||q.type==='long'||q.type==='select'){
+    if(q.type==='note'){ w=el('div',{class:'q note'},el('p',{class:'name',text:q.q}),q.help?el('p',{class:'help',text:q.help}):null); return w; }
+    if(q.type==='text'||q.type==='long'||q.type==='select'||q.type==='date'||q.type==='time'){
       w=el('div',{class:'q'}); w.append(el('label',{text:q.q,'for':id}));
       if(q.help) w.append(el('p',{class:'help',id:id+'-h',text:q.help}));
       if(q.type==='select'){ i=el('select',{id:id}); i.append(el('option',{value:'',text:'Choose'}));
         q.opts.forEach(function(o){ i.append(el('option',{value:o,text:o})); });
         i.value=q.opts.indexOf(a)>=0?a:''; if(!i.value) delete D.answers[q.id]; }
-      else { i=el(q.type==='long'?'textarea':'input',{id:id,maxLength:q.type==='long'?3000:200}); if(q.type==='text'){ i.type='text'; i.className='t'; }
+      else { i=el(q.type==='long'?'textarea':'input',{id:id}); if(q.type==='long') i.maxLength=3000; else { i.type=q.type; i.className='t'; if(q.type==='text') i.maxLength=200; }
         if(q.auto) i.setAttribute('autocomplete',q.auto); i.value=typeof a==='string'?a:''; }
       if(q.help) i.setAttribute('aria-describedby',id+'-h');
       i.addEventListener(q.type==='select'?'change':'input',function(){ D.answers[q.id]=i.value; ok(w); keep(); });
       w.append(i,err(q.type==='select'?'Pick one.':'This one I need.'));
-    } else if(q.type==='rate'){
-      w=el('div',{class:'q'}); w.style.marginTop='0'; var rs=el('div',{class:'rates'});
+    } else if(q.type==='rate'||q.type==='rates'){
+      var box1=q.type==='rate'; w=el('div',{class:'q',role:'group','aria-label':q.q}); if(!q.titled) w.append(el('p',{class:'name',text:q.q},!box1?el('span',{class:'any',text:'pick any'}):null)); if(q.help) w.append(el('p',{class:'help',text:q.help})); var rs=el('div',{class:'rates'});
       if(!a||typeof a!=='object') a=D.answers[q.id]={};
-      q.rows.forEach(function(r,n){ var f=el('fieldset',{class:'rate'}), seg=el('div',{class:'seg'});
-        q.cols.forEach(function(c){ seg.append(chip('radio',id+'-'+n,c,a[r]===c)); });
+      q.rows.forEach(function(r,n){ var f=el('fieldset',{class:'rate'}), seg=el('div',{class:'seg'}); if(q.cols.length>5) seg.className='chips'; else seg.style.gridTemplateColumns='repeat('+q.cols.length+',minmax(0,1fr))';
+        q.cols.forEach(function(c){ seg.append(chip(box1?'radio':'checkbox',id+'-'+n,c,box1?a[r]===c:(a[r]||[]).indexOf(c)>=0)); });
         f.append(el('legend',{text:r}),seg,err('Pick one.')); f.dataset.row=r;
-        seg.addEventListener('change',function(){ var p=seg.querySelector('input:checked'); if(p) a[r]=p.value; else delete a[r]; ok(f); keep(); }); unpick(seg,q); rs.append(f); });
+        seg.addEventListener('change',function(){ var p=[].map.call(seg.querySelectorAll('input:checked'),function(x){ return x.value; }); if(!p.length) delete a[r]; else a[r]=box1?p[0]:p; ok(f); keep(); }); unpick(seg,q); rs.append(f); });
       w.append(rs);
     } else {
       var many=q.type==='many', set=el('div',{class:q.wide?'chips wide':'chips'}), l=el('legend',{text:q.q,class:q.titled?'vh':''});
@@ -218,28 +236,29 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
       var box2=null, more=null, read=function(){
         var on=[].slice.call(set.querySelectorAll('input:checked')), v=on.filter(function(x){ return x!==box2; }).map(function(x){ return x.value; });
         D.answers[q.id]=many?v:v[0];
-        if(more){ fold(more,box2.checked); if(box2.checked) D.other[q.id]=more.value; else delete D.other[q.id]; }
+        if(more){ fold(more,box2.checked,function(){ if(!more.hidden) see(more); }); if(box2.checked) D.other[q.id]=more.value; else delete D.other[q.id]; }
         ok(w); keep(); refold(); };
       if(q.other){ var oc=chip(many?'checkbox':'radio',id,'other',typeof D.other[q.id]==='string','Something else'); box2=oc.firstChild; set.append(oc);
         more=el('input',{class:'t',type:'text',maxLength:200,placeholder:'What was it?','aria-label':q.q+' Something else'});
         more.value=D.other[q.id]||''; more.hidden=!box2.checked; more.addEventListener('input',read); }
-      set.addEventListener('change',function(e){ read(); if(e.target===box2&&box2.checked) more.focus(); }); unpick(set,q);
+      set.addEventListener('change',function(e){ read(); if(e.target===box2&&box2.checked) more.focus({preventScroll:true}); }); unpick(set,q);
       w.append(l); if(q.help) w.append(el('p',{class:'help',text:q.help}));
-      w.append(set); if(more) w.append(more); w.append(err(many?'Pick at least one.':'Pick one.'));
+      if(q.lo||q.hi) set.classList.add('num');
+      w.append(set); if(q.lo||q.hi) w.append(el('p',{class:'help ends'},el('span',{text:q.lo||''}),el('span',{text:q.hi||''}))); if(more) w.append(more); w.append(err(many?'Pick at least one.':'Pick one.'));
     }
     w.dataset.q=q.id; return w;
   }
   function ok(w){ bad(w,false); }
   function has(q){ var a=D.answers[q.id], o=D.other[q.id];
-    if(q.type==='rate') return q.rows.every(function(r){ return q.cols.indexOf((a||{})[r])>=0; });
+    if(q.type==='rate'||q.type==='rates') return q.rows.every(function(r){ return !!(a||{})[r]&&a[r].length>0; });
     if(typeof o==='string'&&q.other) return !!o.trim();
     return Array.isArray(a)?a.length>0:typeof a==='string'&&!!a.trim(); }
-  function check(step){                                    // marks what is missing and goes to the first of them
+  function check(page){                                    // marks what is missing and goes to the first of them
     var first=null;
-    step.items.filter(on).forEach(function(q){
+    live(page).forEach(function(q){
       var w=box.querySelector('[data-q="'+q.id+'"]'), wrong=typeof D.other[q.id]==='string'&&!D.other[q.id].trim();
       if(!(q.req&&!has(q))&&!wrong) return;
-      if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(q.cols.indexOf((D.answers[q.id]||{})[f.dataset.row])<0){ bad(f,true); first=first||f; } });
+      if(q.rows) [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(!((D.answers[q.id]||{})[f.dataset.row]||'').length){ bad(f,true); first=first||f; } });
       else { if(wrong) w.querySelector('.err').textContent='Say what it was, or unpick it.'; bad(w,true); first=first||w; } });
     if(first){ var i=wantsText(first)||first.querySelector('input,select,textarea'); i.focus({preventScroll:true}); first.scrollIntoView({block:'center'}); }
     return !first;
@@ -254,28 +273,31 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   function up(){ scrollTo({top:0,behavior:still.matches?'auto':'smooth'}); }
   addEventListener('popstate',function(e){ if(!F||!D||busy) return; if(document.getElementById('done')) return;
     D.step=e.state&&e.state.s>0?e.state.s:0; keep(); show(); up(); });
-  function refold(){ [].forEach.call(inner.querySelectorAll('.part'),function(p){ fold(p,on(p._q)); }); }
+  function refold(){ [].forEach.call(inner.querySelectorAll('.part'),function(p){ fold(p,on(+p.dataset.step)); }); }
   function show(){
-    var list=F.steps, n=Math.min(Math.max(D.step|0,0),list.length-1); D.step=n;
-    var s=list[n], last=n===list.length-1, f=el('form',{noValidate:true,autocomplete:'on'}), nav=el('div',{class:'nav'}), part=null, cond='';
-    var next=el('button',{type:'submit',class:'btn',text:last?'Send it':'Next'});
+    var list=pages(), n=Math.min(Math.max(D.step|0,0),list.length-1); D.step=n;
+    var at=list[n], s=F.steps[at], f=el('form',{noValidate:true,autocomplete:'on'}), nav=el('div',{class:'nav'});
+    var next=el('button',{type:'submit',class:'btn'});
     if(n){ var back=el('button',{type:'button',class:'txt',text:'Back'}); back.addEventListener('click',function(){ if(!busy) go(n-1,false); }); nav.append(back); }
-    nav.append(next); f.append(el('h1',{text:s.title})); if(s.help) f.append(el('p',{class:'help',text:s.help}));
+    nav.append(next); if(s.title) f.append(el('h1',{text:s.title})); if(s.help) f.append(el('p',{class:'help',text:s.help}));
     (s.intro||[]).forEach(function(t){ f.append(el('p',{class:'lead',text:t})); }); if(s.sign) f.append(el('p',{class:'sign',text:s.sign}));
-    s.items.forEach(function(q){ var c=q.when||q.unless?JSON.stringify([q.when,q.unless]):'';      // neighbours that come and go together share one part
-      if(c!==cond){ cond=c; part=null; if(c){ part=el('div',{class:'part',hidden:!on(q)}); part._q=q; f.append(part); } }
-      (part||f).append(question(q)); });
-    var bar=el('div',{class:'bar',role:'progressbar','aria-label':'Progress','aria-valuemin':0,'aria-valuemax':list.length,'aria-valuenow':n+1}), fill=el('i');
-    fill.style.width=((n+1)/list.length*100)+'%'; bar.append(fill); f.append(nav,bar);
-    f.addEventListener('submit',function(e){ e.preventDefault(); if(busy||!check(s)) return; last?send(f,next):go(n+1,true); });
+    s.items.forEach(function(q){ f.append(question(q));
+      if(q.to) parts(at).forEach(function(k){ var t=F.steps[k], p=el('div',{class:'part',hidden:!on(k)}); p.dataset.step=k;
+        if(t.help) p.append(el('p',{class:'help',text:t.help})); t.items.forEach(function(q){ p.append(question(q)); }); f.append(p); }); });
+    var bar=el('div',{class:'bar',role:'progressbar','aria-label':'Progress','aria-valuemin':0}), fill=el('i');
+    // answers can make the way shorter or longer, and this page the last one
+    function way(){ var l=pages(), end=n>=l.length-1; if(!busy) next.textContent=end?'Send it':'Next'; fill.style.width=((n+1)/l.length*100)+'%';
+      bar.setAttribute('aria-valuemax',l.length); bar.setAttribute('aria-valuenow',n+1); return end; }
+    way(); f.addEventListener('change',way); bar.append(fill); f.append(nav,bar);
+    f.addEventListener('submit',function(e){ e.preventDefault(); if(busy||!check(at)) return; way()?send(f,next):go(n+1,true); });
     put([f]);
   }
   async function send(f,btn){
     // answers changed after an earlier page was filled in are checked again here, page by page
-    var list=F.steps; for(var k=0;k<list.length;k++) if(!list[k].items.filter(on).every(function(q){ return !q.req||has(q); })){ go(k,true); check(list[k]); return; }
+    var list=pages(); for(var k=0;k<list.length;k++) if(!live(list[k]).every(function(q){ return !q.req||has(q); })){ go(k,true); check(list[k]); return; }
     busy=true; btn.disabled=true; btn.textContent='Sending'; var old=f.querySelector('.fail'); if(old) old.remove();
     var a={}, o={}; live().forEach(function(q){ a[q.id]=D.answers[q.id]; if(D.other[q.id]) o[q.id]=D.other[q.id]; });
-    var r=await post('send',{code:code,ref:D.ref,answers:a,other:o}); busy=false;
+    var r=await post('send',{code:code,answers:a,other:o}); busy=false;
     if(r.status===200&&r.j.ok) return done();
     btn.disabled=false; btn.textContent='Try again';
     var why=r.status===429?'Too many tries from here. Give it a minute.':
@@ -285,18 +307,18 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     var p=el('div',{class:'fail',role:'alert'},el('p',{text:why})), c=el('button',{type:'button',class:'txt',text:'Copy my answers'});
     c.addEventListener('click',async function(){ try{ await navigator.clipboard.writeText(plain()); c.textContent='Copied. Send them to me instead.'; }
       catch(e){ var t=el('textarea',{readOnly:true}); t.value=plain(); c.replaceWith(t); t.select(); } });
-    p.append(c); p.hidden=true; f.append(p); fold(p,true); p.scrollIntoView({block:'nearest'});
+    p.append(c); p.hidden=true; f.append(p); fold(p,true,function(){ see(p); });
   }
   function plain(){ var out=[]; live().forEach(function(q){ var a=D.answers[q.id], o=D.other[q.id];
-      if(q.type==='rate') q.rows.forEach(function(r){ if((a||{})[r]) out.push(r+': '+a[r]); });
+      if(q.rows) q.rows.forEach(function(r){ if((a||{})[r]) out.push(r+': '+[].concat(a[r]).join(', ')); });
       else { a=(Array.isArray(a)?a:[a]).concat(o?[o]:[]).filter(Boolean).join(', '); if(a) out.push(q.q+'\n'+a); } });
-    return 'ReframeX, '+D.ref+'\n\n'+out.join('\n\n'); }
+    return 'ReframeX\n\n'+out.join('\n\n'); }
   function done(){
-    var me={}, text=F.done.text.filter(on)[0]; F.steps.forEach(function(s){ s.items.forEach(function(q){ if(q.me) me[q.id]=D.answers[q.id]; }); });
+    var me={}; F.steps.forEach(function(s){ s.items.forEach(function(q){ if(q.me) me[q.id]=D.answers[q.id]; }); });
     store(ME,me); store(KEY,null); D=fit(blank());
     var b=el('button',{type:'button',class:'btn',text:'Send another'}); b.addEventListener('click',function(){ go(0,false); });
     var h=el('h1',{id:'done',text:F.done.title,tabIndex:-1}); h.style.outline='none';
-    put([h,text?el('p',{class:'lead',text:text.t}):'',el('p',{class:'sign',text:F.done.sign}),el('div',{class:'nav'},b)]);
+    put([h].concat(F.done.text.map(function(t){ return el('p',{class:'lead',text:t}); }),[F.done.sign?el('p',{class:'sign',text:F.done.sign}):'',el('div',{class:'nav'},b)]));
     up(); h.focus({preventScroll:true});
   }
 
