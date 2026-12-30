@@ -8,7 +8,7 @@
 // Answers go straight on to Jon's Google Form. Nothing is kept or logged here.
 import { DATA } from "./form-data.js";
 
-const MAX_BODY = 32768, TIMEOUT = 12000, SHORT = 300, LONG = 4000;
+const MAX_BODY = 131072, TIMEOUT = 12000, SHORT = 300, LONG = 4000;
 export const cleanCode = (c) => (typeof c === "string" ? c.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 64) : "");
 
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -17,6 +17,7 @@ async function aesKey(code, use) {
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, [use]);
 }
 export async function seal(form, code) {
+  if (cleanCode(code).length < 16) throw new Error("the code must be random and at least 16 characters: the locked form is public");
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await aesKey(code, "encrypt"),
     new TextEncoder().encode(JSON.stringify(form)));
@@ -90,7 +91,7 @@ async function run(what, body, env) {   // {status, body}
   const form = await unseal(data, body.code);
   if (!form) return { status: 403, body: { error: "code" } };
   if (what === "open") { const { to, ...open } = form; return { status: 200, body: { form: open } }; }
-  if (!form.to || !/^[\w-]{20,100}$/.test(form.to.id || "")) return { status: 503, body: { error: "not configured" } };
+  if (!/^[\w-]{20,100}$/.test(form.to?.id || "") || !/^[\w-]{8,}$/.test(form.to.mark || "")) return { status: 503, body: { error: "not configured" } };
   const f = fields(form, body);
   if (!f.list) return { status: 400, body: f.missing ? { error: "missing", id: f.missing } : { error: "bad request" } };
   if (f.list.some(([k]) => !/^entry\.\d+(\.other_option_response)?$/.test(k))) return { status: 503, body: { error: "not configured" } };
@@ -106,8 +107,13 @@ async function run(what, body, env) {   // {status, body}
 async function readBody(request) {
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) return null;
   if (Number(request.headers.get("content-length") || 0) > MAX_BODY) return null;
-  const text = await request.text();
-  return text.length > MAX_BODY ? null : JSON.parse(text);
+  const parts = [];
+  let size = 0;
+  for await (const c of request.body || []) {      // counted as it arrives: content-length can be missing
+    if ((size += c.length) > MAX_BODY) return null;
+    parts.push(c);
+  }
+  return JSON.parse(await new Blob(parts).text());
 }
 
 // The only way in from index.js. It has its own body limit and rate limit, shares no state with the download page, and

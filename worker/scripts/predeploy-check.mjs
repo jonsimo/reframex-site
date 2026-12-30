@@ -38,6 +38,9 @@ if (val("RELEASE_TAG") && !/^rfx-v\d+\.\d+\.\d+-b\d+$/.test(val("RELEASE_TAG")))
 else if (val("RELEASE_TAG")) warn("RELEASE_TAG pins one build; newer rfx- builds are NOT served while it is set");
 if (/^\s*(RELEASE_ASSET|RELEASE_VERSION)\s*=/m.test(t)) fail("RELEASE_ASSET / RELEASE_VERSION are gone: manifest.json in the release says both now");
 for (const n of ["CHECK_LIMIT", "DOWNLOAD_LIMIT", "UPDATE_LIMIT", "FORM_LIMIT"]) if (!t.includes(`name = "${n}"`)) fail(`the ${n} rate limit is missing`);
+const spaces = (s) => [...s.matchAll(/^\s*namespace_id\s*=\s*"(\d+)"/gm)].map((m) => m[1]);
+const ids = [...spaces(t), ...spaces(readFileSync("../link-worker/wrangler.toml.example", "utf8"))];
+if (new Set(ids).size !== ids.length) fail("two rate limits share a namespace_id (link-worker's count too): they would use up each other's allowance");
 for (const id of (val("REVOKED") || "").split(/[\s,]+/).filter(Boolean))
   if (!/^[0-9A-HJKMNP-TV-Z]{16}$/i.test(id)) fail("REVOKED has an entry that is not a 16-character key id");
 const be = Number(val("BUILD_ENDS") || "0");

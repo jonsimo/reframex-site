@@ -2,10 +2,11 @@
 // The tester form's server side, with a made-up form and a stand-in for Google Forms. Its own run: node --test test/form.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
 import { seal, unseal, fields, saved } from "../src/form.js";
 
-const CODE = "TEST0000TEST0000TEST", MARK = "SAVED-TEST";
+const CODE = "TEST0000TEST0000TEST", MARK = "SAVED-TEST-1";
 const FORM = {
   title: "t", path: { q: "p", opts: [{ v: "a", label: "Path A" }, { v: "b", label: "Path B" }] },
   steps: [
@@ -48,7 +49,12 @@ test("feedback: no form yet, GET, a body that isn't JSON or is too big", async (
   assert.equal((await ask("send", { ...A, code: CODE }, { FORM_DATA: await seal({ ...FORM, to: undefined }, CODE) })).status, 503);
   assert.equal((await worker.fetch(new Request("https://reframex.jonsimo.com/form/open"), { FORM_DATA: DATA })).status, 405);
   assert.equal((await ask("open", 0, {}, { body: "{" })).status, 400);
-  assert.equal((await ask("send", { ...A, code: CODE, answers: { name: "x".repeat(40000) } })).status, 400);
+  assert.equal((await ask("send", { ...A, code: CODE, answers: { name: "x".repeat(140000) } })).status, 400);
+  // no content-length: refused after the limit, not after all of it
+  let sent = 0;
+  const endless = new ReadableStream({ pull(c) { sent += 65536; sent > 50e6 ? c.close() : c.enqueue(new Uint8Array(65536).fill(32)); } });
+  assert.equal((await ask("send", 0, {}, { body: endless, duplex: "half" })).status, 400);
+  assert.ok(sent < 1e6, `read ${sent}`);
   assert.equal((await ask("open", { code: CODE }, { FORM_LIMIT: { limit: async () => ({ success: false }) } })).status, 429);
 });
 test("feedback: a send reaches Google with every answer in its own field", async () => {
@@ -92,4 +98,22 @@ test("feedback: only Google's own thank-you counts as saved", async () => {
     assert.equal(out.status, status);
     assert.equal((await out.json()).error, error);
   }
+});
+test("feedback: long answers in any script fit; a form locked without its thank-you text sends nothing; weak codes are refused", async () => {
+  const { out, calls } = await withGoogle(thanks, () => ask("send", { ...A, code: CODE, answers: { name: "語".repeat(200), one: "x", long: "語\n".repeat(1500), left: "語".repeat(9000) } }));
+  assert.equal(out.status, 200);
+  assert.equal(calls.length, 1);
+  for (const mark of ["", undefined, "x"]) {
+    const FORM_DATA = await seal({ ...FORM, to: { ...FORM.to, mark } }, CODE);
+    const r = await withGoogle(() => new Response("This form is closed. undefined x"), () => ask("send", { ...A, code: CODE }, { FORM_DATA }));
+    assert.equal(r.out.status, 503);
+    assert.equal(r.calls.length, 0);
+  }
+  await assert.rejects(seal(FORM, "SHORT-CODE-1234"), /16/);
+});
+test("feedback: its rate limit is its own (Cloudflare counts by namespace_id across the account)", () => {
+  const ids = ["../wrangler.toml.example", "../../link-worker/wrangler.toml.example"].flatMap((f) =>
+    [...readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/^namespace_id = "(\d+)"/gm)].map((m) => m[1]));
+  assert.ok(ids.length >= 5);
+  assert.equal(new Set(ids).size, ids.length);
 });

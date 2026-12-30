@@ -43,7 +43,7 @@ simple = { limit = 30, period = 60 }
 # The tester form (/form): opening it and sending it. Its own count, apart from the page's.
 [[ratelimits]]
 name = "FORM_LIMIT"
-namespace_id = "36004"
+namespace_id = "36005"         # 36004 is reframex-link's
 simple = { limit = 20, period = 60 }
 
 # M496: POST /link/cert goes to the reframex-link Worker (trusted certificate for the phone link). That Worker holds the DNS

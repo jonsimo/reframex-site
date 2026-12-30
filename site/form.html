@@ -114,6 +114,15 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   // Storage can be missing or throw (private windows): the form then simply doesn't remember.
   function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
   function store(k,v){ try{ v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  // Only answers that this version of the form still has: a draft can be older than the questions.
+  function fit(d){ F.steps.forEach(function(s){ s.items.forEach(function(q){ var a=d.answers[q.id], one=function(v){ return q.opts.indexOf(v)>=0; };
+      if(q.type==='rate'){ var r={}; q.rows.forEach(function(k){ if(a&&q.cols.indexOf(a[k])>=0) r[k]=a[k]; }); a=r; }
+      else if(q.type==='many') a=Array.isArray(a)?a.filter(one):[];
+      else if(q.type==='text'||q.type==='long') a=typeof a==='string'?a:'';
+      else a=one(a)?a:'';
+      d.answers[q.id]=a; if(!q.other||typeof d.other[q.id]!=='string') delete d.other[q.id]; }); });
+    if(!F.path.opts.some(function(o){ return o.v===d.path; })){ d.path=''; d.step=0; }
+    return d; }
   function newRef(){ var a=new Uint8Array(10), s=''; crypto.getRandomValues(a); a.forEach(function(b){ s+=(b%36).toString(36); }); return s; }
   function blank(){ var me=load(ME)||{}, a={}; for(var k in me) if(typeof me[k]==='string') a[k]=me[k];
     return {ref:newRef(), path:'', step:0, answers:a, other:{}}; }
@@ -193,7 +202,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     step.items.forEach(function(q){
       var w=box.querySelector('[data-q="'+q.id+'"]'), wrong=typeof D.other[q.id]==='string'&&!D.other[q.id].trim();
       if(!(q.req&&!has(q))&&!wrong) return;
-      if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(!(D.answers[q.id]||{})[f.dataset.row]){ f.classList.add('bad'); first=first||f; } });
+      if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(q.cols.indexOf((D.answers[q.id]||{})[f.dataset.row])<0){ f.classList.add('bad'); first=first||f; } });
       else { if(wrong) w.querySelector('.err').textContent='Say what it was, or unpick it.'; w.classList.add('bad'); first=first||w; } });
     if(first){ var i=wantsText(first)||first.querySelector('input,select,textarea'); i.focus({preventScroll:true}); first.scrollIntoView({block:'center'}); }
     return !first;
@@ -228,10 +237,12 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     // answers changed after an earlier page was filled in are checked again here, page by page
     var list=steps(); for(var k=0;k<list.length;k++) if(!list[k].items.every(function(q){ return !q.req||has(q); })){ go(k+1,true); check(list[k]); return; }
     busy=true; btn.disabled=true; btn.textContent='Sending'; var old=f.querySelector('.fail'); if(old) old.remove();
-    var r=await post('send',{code:code,ref:D.ref,path:D.path,answers:D.answers,other:D.other}); busy=false;
+    var a={}, o={}; list.forEach(function(s){ s.items.forEach(function(q){ a[q.id]=D.answers[q.id]; if(D.other[q.id]) o[q.id]=D.other[q.id]; }); });
+    var r=await post('send',{code:code,ref:D.ref,path:D.path,answers:a,other:o}); busy=false;
     if(r.status===200&&r.j.ok) return done();
     btn.disabled=false; btn.textContent='Try again';
     var why=r.status===429?'Too many tries from here. Give it a minute.':
+            r.status===400||r.status===403?"The form changed while you were filling it in. Copy your answers, then reload this page.":
             r.status===0?"Couldn't reach the server. Your answers are saved on this page, so check your connection and try again.":
             "That didn't go through. Your answers are saved on this page, so try again in a minute.";
     var p=el('div',{class:'fail',role:'alert'},el('p',{text:why})), c=el('button',{type:'button',class:'txt',text:'Copy my answers'});
@@ -245,7 +256,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     return 'ReframeX, '+D.path+', '+D.ref+'\n\n'+out.join('\n\n'); }
   function done(){
     var me={}, path=D.path; F.steps.forEach(function(s){ s.items.forEach(function(q){ if(q.me) me[q.id]=D.answers[q.id]; }); });
-    store(ME,me); store(KEY,null); D=blank();
+    store(ME,me); store(KEY,null); D=fit(blank());
     var b=el('button',{type:'button',class:'btn',text:'Send another'}); b.addEventListener('click',function(){ go(0,false); });
     var h=el('h1',{id:'done',text:F.done.title,tabIndex:-1}); h.style.outline='none';
     put([h,el('p',{class:'lead',text:F.done.text[path]}),el('p',{class:'sign',text:F.done.sign}),el('div',{class:'nav'},b)]);
@@ -263,8 +274,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     code=c.toUpperCase().replace(/[^0-9A-Z]/g,'');
     put([el('p',{text:'Opening…'})]);
     var r=await post('open',{code:code});
-    if(r.status===200&&r.j.form){ F=r.j.form; D=draft();
-      if(!F.path.opts.some(function(o){ return o.v===D.path; })){ D.path=''; D.step=0; }
+    if(r.status===200&&r.j.form){ F=r.j.form; D=fit(draft());
       try{ history.replaceState({s:D.step},'','#'+code); }catch(e){} return show(); }
     if(r.status===403) return ask("That link or code isn't right. Check the message Jon Simo sent you.");
     var b=el('button',{type:'button',class:'btn',text:'Try again'}); b.addEventListener('click',function(){ open(code); });
