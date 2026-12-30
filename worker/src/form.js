@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Jon Simo Inc. All rights reserved.
 // The tester form at /form#<code>. The page (site/form.html) holds no questions: it asks here.
 //   POST /form/open  {"code":"…"}                          200 {"form":{…}}, without where the answers go
-//   POST /form/send  {"code","ref","path","answers","other"} 200 {"ok":true} once Google Forms has said it is saved
+//   POST /form/send  {"code","ref","answers","other"} 200 {"ok":true} once Google Forms has said it is saved
 //   403 {"error":"code"} · 400 {"error":"bad request"} or {"error":"missing","id"} · 429 · 503 {"error":"not configured"}
 //   502 {"error":"not saved"}: Google refused it · 504 {"error":"unsure"}: no answer in time, it may be saved. The page
 //   keeps the answers and tries again with the same ref, so a double shows up as one ref twice.
@@ -37,19 +37,22 @@ export async function unseal(data, code) {   // the form, or null for a wrong co
 const tidy = (v, max) => (typeof v === "string"
   ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").trim().slice(0, max).trim() : "");
 
+// Is this question on, given the answers? A question that is off is never sent on, whatever the page sent.
+const on = (i, answers) => {
+  const is = ([id, v]) => Object.hasOwn(answers, id) && answers[id] === v;
+  return (!i.when || is(i.when)) && (!i.unless || !is(i.unless));
+};
+
 // The answers as Google Forms fields, checked against the form: [[field, value], …], or {missing: id} / {bad: id}.
 export function fields(form, body) {
   const to = form.to.entries, out = [];
   const put = (key, v) => out.push(["entry." + to[key], v]);
-  const choice = form.path.opts.find((o) => o.v === body.path);
-  if (!choice) return { missing: "path" };
-  put("path", choice.label);
   const answers = body.answers && typeof body.answers === "object" ? body.answers : {};
   const others = body.other && typeof body.other === "object" ? body.other : {};
   const own = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
   for (const step of form.steps) {
-    if (step.path && step.path !== body.path) continue;
     for (const i of step.items) {
+      if (!on(i, answers)) continue;
       const a = own(answers, i.id);
       if (i.type === "text" || i.type === "long") {
         const t = tidy(a, i.type === "long" ? LONG : SHORT);

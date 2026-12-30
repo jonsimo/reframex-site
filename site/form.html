@@ -63,15 +63,8 @@
   @media (hover:hover){ .chip:hover span{border-color:var(--amb)} }
   .chip input:checked+span{background:var(--amb); border-color:var(--amb); color:#0a0a0a; -webkit-text-stroke:.35px}   /* bolder without getting wider: nothing moves when you pick */
   .chip input:focus-visible+span{outline:2px solid var(--amb); outline-offset:3px}
-  /* the opener: two big choices */
-  .pick{display:flex; width:100%; justify-content:space-between; align-items:center; gap:16px; min-height:48px; padding:10px 14px; margin-top:6px;
-        border:1px solid var(--line); border-radius:5px; background:#040404; color:#e9e4da; font:15px/19px Inter,-apple-system,system-ui,sans-serif; letter-spacing:inherit;
-        text-align:left; cursor:pointer; transition:background-color .15s,color .15s,border-color .15s}
-  legend+.pick{margin-top:10px}
-  .pick small{font-size:13px; color:var(--cap); white-space:nowrap}
-  @media (hover:hover){ .pick:hover{border-color:var(--amb)} }
-  .pick:active,.pick[aria-pressed=true]{background:var(--amb); border-color:var(--amb); color:#0a0a0a} .pick:active small,.pick[aria-pressed=true] small{color:#3a2a08}
-  .pick:focus-visible{outline:2px solid var(--amb); outline-offset:3px}
+  .part{display:flow-root} .vh{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .wide{display:grid; grid-template-columns:1fr 1fr; margin-top:0} .wide .chip span{width:100%; justify-content:center; min-height:46px}
   /* the ratings: one row each, four equal parts */
   .rates{margin-top:16px; display:grid; gap:14px}
   .rate{border:0; margin:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px}
@@ -107,7 +100,7 @@
     .ret.tl,.ret.tr{top:-11px} .ret.bl,.ret.br{bottom:-11px} .ret.tl,.ret.bl{left:-11px} .ret.tr,.ret.br{right:-11px}
     .logo{width:calc(var(--w) * .8)}
   }
-  @media (prefers-reduced-motion:reduce){ .lock .ret,.in>*{animation:none} .box.glide,.bar i,.btn,.chip span,.pick{transition:none} }
+  @media (prefers-reduced-motion:reduce){ .lock .ret,.in>*{animation:none} .box.glide,.bar i,.btn,.chip span{transition:none} }
 </style>
 </head>
 <body>
@@ -136,11 +129,10 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
       else if(q.type==='text'||q.type==='long') a=typeof a==='string'?a:'';
       else a=one(a)?a:'';
       d.answers[q.id]=a; if(!q.other||typeof d.other[q.id]!=='string') delete d.other[q.id]; }); });
-    if(!F.path.opts.some(function(o){ return o.v===d.path; })){ d.path=''; d.step=0; }
     return d; }
   function newRef(){ var a=new Uint8Array(10), s=''; crypto.getRandomValues(a); a.forEach(function(b){ s+=(b%36).toString(36); }); return s; }
   function blank(){ var me=load(ME)||{}, a={}; for(var k in me) if(typeof me[k]==='string') a[k]=me[k];
-    return {ref:newRef(), path:'', step:0, answers:a, other:{}}; }
+    return {ref:newRef(), step:0, answers:a, other:{}}; }
   function draft(){ var d=load(KEY);
     return d&&typeof d==='object'&&typeof d.ref==='string'&&d.answers&&typeof d.answers==='object'&&d.other&&typeof d.other==='object'?d:blank(); }
   function keep(){ store(KEY,D); }
@@ -148,7 +140,9 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   function el(t,p){ var e=document.createElement(t), i; p=p||{};
     for(i in p){ if(i==='class') e.className=p[i]; else if(i==='text') e.textContent=p[i]; else if(i in e&&i!=='list') e[i]=p[i]; else e.setAttribute(i,p[i]); }
     for(i=2;i<arguments.length;i++) if(arguments[i]) e.append(arguments[i]); return e; }
-  function steps(){ return F.steps.filter(function(s){ return !s.path||s.path===D.path; }); }
+  // Is a question on? when / unless name another question and the answer that turns it on or off.
+  function on(q){ function is(c){ return D.answers[c[0]]===c[1]; } return (!q.when||is(q.when))&&(!q.unless||!is(q.unless)); }
+  function live(){ var out=[]; F.steps.forEach(function(s){ out=out.concat(s.items.filter(on)); }); return out; }
 
   /* ── THE WINDOW ── its height always follows its contents: a new page glides there, anything that opens in place grows by
      itself (fold) and the window keeps up with it. A change half-way just heads for the new height from where it is. */
@@ -164,7 +158,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     if(still.matches||!e.animate){ e.hidden=!show; return; }
     var from=size(e,e.hidden); if(run){ run.a.onfinish=null; run.a.cancel(); }
     e.hidden=false;
-    var a=e.animate([from,size(e,!show)],{duration:280,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
+    var a=e.animate([from,size(e,!show)],{duration:Math.min(460,250+e.scrollHeight*.3),easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
     e._fold={a:a,show:show}; a.onfinish=function(){ e._fold=null; e.hidden=!show; a.cancel(); };
   }
   // The second half of a double press must not land on the page that has just come in under it.
@@ -187,6 +181,11 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   /* ── one question ── */
   function chip(kind,name,v,on,label){ var i=el('input',{type:kind,name:name,value:v}); i.checked=on;
     return el('label',{class:'chip'},i,el('span',{text:label||v})); }
+  // A question nobody has to answer can be un-picked: press the picked one again.
+  function unpick(set,q){ var was=null; function now(){ return set.querySelector('input:checked'); } was=now();
+    set.addEventListener('change',function(){ was=now(); });
+    if(!q.req) set.addEventListener('click',function(e){ var i=e.target; if(i.type!=='radio'||i!==was) return;
+      i.checked=false; was=null; i.dispatchEvent(new Event('change',{bubbles:true})); }); }
   function err(t){ return el('p',{class:'err',role:'alert',text:t,hidden:true}); }
   function bad(w,on){ w.classList.toggle('bad',on); fold(w.querySelector('.err'),on); }
   function question(q){
@@ -208,10 +207,10 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
       q.rows.forEach(function(r,n){ var f=el('fieldset',{class:'rate'}), seg=el('div',{class:'seg'});
         q.cols.forEach(function(c){ seg.append(chip('radio',id+'-'+n,c,a[r]===c)); });
         f.append(el('legend',{text:r}),seg,err('Pick one.')); f.dataset.row=r;
-        seg.addEventListener('change',function(e){ a[r]=e.target.value; ok(f); keep(); }); rs.append(f); });
+        seg.addEventListener('change',function(){ var p=seg.querySelector('input:checked'); if(p) a[r]=p.value; else delete a[r]; ok(f); keep(); }); unpick(seg,q); rs.append(f); });
       w.append(rs);
     } else {
-      var many=q.type==='many', set=el('div',{class:'chips'}), l=el('legend',{text:q.q});
+      var many=q.type==='many', set=el('div',{class:q.wide?'chips wide':'chips'}), l=el('legend',{text:q.q,class:q.titled?'vh':''});
       w=el('fieldset'); if(many) l.append(el('span',{class:'any',text:'pick any'}));
       var have=(many?(Array.isArray(a)?a:[]):[a]).filter(function(v){ return q.opts.indexOf(v)>=0; });
       if(a!==undefined) D.answers[q.id]=many?have:have[0];
@@ -220,11 +219,11 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
         var on=[].slice.call(set.querySelectorAll('input:checked')), v=on.filter(function(x){ return x!==box2; }).map(function(x){ return x.value; });
         D.answers[q.id]=many?v:v[0];
         if(more){ fold(more,box2.checked); if(box2.checked) D.other[q.id]=more.value; else delete D.other[q.id]; }
-        ok(w); keep(); };
+        ok(w); keep(); refold(); };
       if(q.other){ var oc=chip(many?'checkbox':'radio',id,'other',typeof D.other[q.id]==='string','Something else'); box2=oc.firstChild; set.append(oc);
         more=el('input',{class:'t',type:'text',maxLength:200,placeholder:'What was it?','aria-label':q.q+' Something else'});
         more.value=D.other[q.id]||''; more.hidden=!box2.checked; more.addEventListener('input',read); }
-      set.addEventListener('change',function(e){ read(); if(e.target===box2&&box2.checked) more.focus(); });
+      set.addEventListener('change',function(e){ read(); if(e.target===box2&&box2.checked) more.focus(); }); unpick(set,q);
       w.append(l); if(q.help) w.append(el('p',{class:'help',text:q.help}));
       w.append(set); if(more) w.append(more); w.append(err(many?'Pick at least one.':'Pick one.'));
     }
@@ -237,7 +236,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     return Array.isArray(a)?a.length>0:typeof a==='string'&&!!a.trim(); }
   function check(step){                                    // marks what is missing and goes to the first of them
     var first=null;
-    step.items.forEach(function(q){
+    step.items.filter(on).forEach(function(q){
       var w=box.querySelector('[data-q="'+q.id+'"]'), wrong=typeof D.other[q.id]==='string'&&!D.other[q.id].trim();
       if(!(q.req&&!has(q))&&!wrong) return;
       if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(q.cols.indexOf((D.answers[q.id]||{})[f.dataset.row])<0){ bad(f,true); first=first||f; } });
@@ -254,31 +253,29 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     up(); box.focus({preventScroll:true}); }
   function up(){ scrollTo({top:0,behavior:still.matches?'auto':'smooth'}); }
   addEventListener('popstate',function(e){ if(!F||!D||busy) return; if(document.getElementById('done')) return;
-    D.step=Math.min(e.state&&e.state.s>0?e.state.s:0,D.path?steps().length:0); keep(); show(); up(); });
+    D.step=e.state&&e.state.s>0?e.state.s:0; keep(); show(); up(); });
+  function refold(){ [].forEach.call(inner.querySelectorAll('.part'),function(p){ fold(p,on(p._q)); }); }
   function show(){
-    var list=steps(), n=D.path?Math.min(Math.max(D.step|0,0),list.length):0; D.step=n;
-    if(n===0){
-      var fs=el('fieldset',{},el('legend',{text:F.path.q}));      // buttons: arrow keys on radios would jump ahead
-      F.path.opts.forEach(function(o){ var b=el('button',{type:'button',class:'pick','aria-pressed':String(D.path===o.v)},el('span',{text:o.label}),o.note?el('small',{text:o.note}):null);
-        b.addEventListener('click',function(){ D.path=o.v; go(1,true); }); fs.append(b); });
-      return put([el('h1',{text:F.title})].concat(F.intro.map(function(t){ return el('p',{class:'lead',text:t}); }),[el('p',{class:'sign',text:F.sign}),fs]));
-    }
-    var s=list[n-1], last=n===list.length, f=el('form',{noValidate:true,autocomplete:'on'}), nav=el('div',{class:'nav'});
-    var back=el('button',{type:'button',class:'txt',text:'Back'}), next=el('button',{type:'submit',class:'btn',text:last?'Send it':'Next'});
-    back.addEventListener('click',function(){ if(!busy) go(n-1,false); });
-    nav.append(back,next); f.append(el('h1',{text:s.title})); if(s.help) f.append(el('p',{class:'help',text:s.help}));
-    s.items.forEach(function(q){ f.append(question(q)); });
-    var bar=el('div',{class:'bar',role:'progressbar','aria-label':'Progress','aria-valuemin':0,'aria-valuemax':list.length,'aria-valuenow':n}), fill=el('i');
-    fill.style.width=(n/list.length*100)+'%'; bar.append(fill); f.append(nav,bar);
+    var list=F.steps, n=Math.min(Math.max(D.step|0,0),list.length-1); D.step=n;
+    var s=list[n], last=n===list.length-1, f=el('form',{noValidate:true,autocomplete:'on'}), nav=el('div',{class:'nav'}), part=null, cond='';
+    var next=el('button',{type:'submit',class:'btn',text:last?'Send it':'Next'});
+    if(n){ var back=el('button',{type:'button',class:'txt',text:'Back'}); back.addEventListener('click',function(){ if(!busy) go(n-1,false); }); nav.append(back); }
+    nav.append(next); f.append(el('h1',{text:s.title})); if(s.help) f.append(el('p',{class:'help',text:s.help}));
+    (s.intro||[]).forEach(function(t){ f.append(el('p',{class:'lead',text:t})); }); if(s.sign) f.append(el('p',{class:'sign',text:s.sign}));
+    s.items.forEach(function(q){ var c=q.when||q.unless?JSON.stringify([q.when,q.unless]):'';      // neighbours that come and go together share one part
+      if(c!==cond){ cond=c; part=null; if(c){ part=el('div',{class:'part',hidden:!on(q)}); part._q=q; f.append(part); } }
+      (part||f).append(question(q)); });
+    var bar=el('div',{class:'bar',role:'progressbar','aria-label':'Progress','aria-valuemin':0,'aria-valuemax':list.length,'aria-valuenow':n+1}), fill=el('i');
+    fill.style.width=((n+1)/list.length*100)+'%'; bar.append(fill); f.append(nav,bar);
     f.addEventListener('submit',function(e){ e.preventDefault(); if(busy||!check(s)) return; last?send(f,next):go(n+1,true); });
     put([f]);
   }
   async function send(f,btn){
     // answers changed after an earlier page was filled in are checked again here, page by page
-    var list=steps(); for(var k=0;k<list.length;k++) if(!list[k].items.every(function(q){ return !q.req||has(q); })){ go(k+1,true); check(list[k]); return; }
+    var list=F.steps; for(var k=0;k<list.length;k++) if(!list[k].items.filter(on).every(function(q){ return !q.req||has(q); })){ go(k,true); check(list[k]); return; }
     busy=true; btn.disabled=true; btn.textContent='Sending'; var old=f.querySelector('.fail'); if(old) old.remove();
-    var a={}, o={}; list.forEach(function(s){ s.items.forEach(function(q){ a[q.id]=D.answers[q.id]; if(D.other[q.id]) o[q.id]=D.other[q.id]; }); });
-    var r=await post('send',{code:code,ref:D.ref,path:D.path,answers:a,other:o}); busy=false;
+    var a={}, o={}; live().forEach(function(q){ a[q.id]=D.answers[q.id]; if(D.other[q.id]) o[q.id]=D.other[q.id]; });
+    var r=await post('send',{code:code,ref:D.ref,answers:a,other:o}); busy=false;
     if(r.status===200&&r.j.ok) return done();
     btn.disabled=false; btn.textContent='Try again';
     var why=r.status===429?'Too many tries from here. Give it a minute.':
@@ -290,16 +287,16 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
       catch(e){ var t=el('textarea',{readOnly:true}); t.value=plain(); c.replaceWith(t); t.select(); } });
     p.append(c); p.hidden=true; f.append(p); fold(p,true); p.scrollIntoView({block:'nearest'});
   }
-  function plain(){ var out=[]; steps().forEach(function(s){ s.items.forEach(function(q){ var a=D.answers[q.id], o=D.other[q.id];
-      if(q.type==='rate') q.rows.forEach(function(r){ out.push(r+': '+((a||{})[r]||'')); });
-      else { a=(Array.isArray(a)?a:[a]).concat(o?[o]:[]).filter(Boolean).join(', '); if(a) out.push(q.q+'\n'+a); } }); });
-    return 'ReframeX, '+D.path+', '+D.ref+'\n\n'+out.join('\n\n'); }
+  function plain(){ var out=[]; live().forEach(function(q){ var a=D.answers[q.id], o=D.other[q.id];
+      if(q.type==='rate') q.rows.forEach(function(r){ if((a||{})[r]) out.push(r+': '+a[r]); });
+      else { a=(Array.isArray(a)?a:[a]).concat(o?[o]:[]).filter(Boolean).join(', '); if(a) out.push(q.q+'\n'+a); } });
+    return 'ReframeX, '+D.ref+'\n\n'+out.join('\n\n'); }
   function done(){
-    var me={}, path=D.path; F.steps.forEach(function(s){ s.items.forEach(function(q){ if(q.me) me[q.id]=D.answers[q.id]; }); });
+    var me={}, text=F.done.text.filter(on)[0]; F.steps.forEach(function(s){ s.items.forEach(function(q){ if(q.me) me[q.id]=D.answers[q.id]; }); });
     store(ME,me); store(KEY,null); D=fit(blank());
     var b=el('button',{type:'button',class:'btn',text:'Send another'}); b.addEventListener('click',function(){ go(0,false); });
     var h=el('h1',{id:'done',text:F.done.title,tabIndex:-1}); h.style.outline='none';
-    put([h,el('p',{class:'lead',text:F.done.text[path]}),el('p',{class:'sign',text:F.done.sign}),el('div',{class:'nav'},b)]);
+    put([h,text?el('p',{class:'lead',text:text.t}):'',el('p',{class:'sign',text:F.done.sign}),el('div',{class:'nav'},b)]);
     up(); h.focus({preventScroll:true});
   }
 

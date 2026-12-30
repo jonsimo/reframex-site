@@ -8,17 +8,18 @@ import { seal, unseal, fields, saved } from "../src/form.js";
 
 const CODE = "TEST0000TEST0000TEST", MARK = "SAVED-TEST-1";
 const FORM = {
-  title: "t", path: { q: "p", opts: [{ v: "a", label: "Path A" }, { v: "b", label: "Path B" }] },
   steps: [
-    { items: [{ id: "name", type: "text", q: "n", req: true }] },
-    { path: "a", items: [{ id: "one", type: "one", q: "o", req: true, other: true, opts: ["x", "y"] }, { id: "long", type: "long", q: "l" }] },
-    { path: "b", items: [{ id: "many", type: "many", q: "m", req: true, other: true, opts: ["x", "y", "z"] },
-      { id: "rate", type: "rate", q: "r", req: true, rows: ["r1", "r2"], cols: ["bad", "good"] }] }],
-  to: { id: "1FAIpQLTestTestTestTestTest", mark: MARK, entries: { path: "1", name: "2", one: "3", long: "4", many: "5", "rate/r1": "6", "rate/r2": "7", ref: "8" } },
+    { title: "t", items: [{ id: "name", type: "text", q: "n", req: true }, { id: "one", type: "one", q: "o", other: true, opts: ["x", "y"] }] },
+    { items: [{ id: "many", type: "many", q: "m", other: true, opts: ["x", "y", "z"] }, { id: "rate", type: "rate", q: "r", rows: ["r1", "r2"], cols: ["bad", "good"] }] },
+    { items: [{ id: "broke", type: "one", q: "b", req: true, opts: ["Yes", "No"] },
+      { id: "what", type: "long", q: "w", when: ["broke", "Yes"] }, { id: "where", type: "one", q: "wh", other: true, opts: ["x"], when: ["broke", "Yes"] },
+      { id: "long", type: "long", q: "l", unless: ["broke", "Yes"] }] }],
+  to: { id: "1FAIpQLTestTestTestTestTest", mark: MARK, entries: { name: "2", one: "3", long: "4", many: "5", "rate/r1": "6", "rate/r2": "7", ref: "8",
+    broke: "9", what: "10", where: "11" } },
 };
 const DATA = await seal(FORM, CODE);
-const A = { path: "a", ref: "abc1234567", answers: { name: "Ann", one: "x" }, other: {} };
-const B = { path: "b", ref: "abc1234567", answers: { name: "Ann", many: ["x", "z"], rate: { r1: "good", r2: "bad" } }, other: {} };
+const A = { ref: "abc1234567", answers: { name: "Ann", broke: "No" }, other: {} };                      // the least anyone can send
+const B = { ref: "abc1234567", answers: { name: "Ann", many: ["x", "z"], rate: { r1: "good", r2: "bad" }, broke: "Yes", what: "it jumped" }, other: {} };
 const ask = (what, body, env = {}, init = {}) => worker.fetch(new Request("https://reframex.jonsimo.com/form/" + what,
   { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...init }), { FORM_DATA: DATA, ...env });
 async function withGoogle(answer, run) {
@@ -31,7 +32,7 @@ const thanks = () => new Response(`<html><div>${MARK}</div></html>`);
 test("feedback: the right code opens the form, and never says where the answers go", async () => {
   const r = await ask("open", { code: "test0000-test0000-test" }), t = await r.text();
   assert.equal(r.status, 200);
-  assert.equal(JSON.parse(t).form.title, "t");
+  assert.equal(JSON.parse(t).form.steps[0].title, "t");
   assert.ok(!t.includes("1FAIp") && !t.includes("entries") && !t.includes(MARK));
   assert.equal(r.headers.get("cache-control"), "no-store");
 });
@@ -63,25 +64,33 @@ test("feedback: a send reaches Google with every answer in its own field", async
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://docs.google.com/forms/d/e/1FAIpQLTestTestTestTestTest/formResponse");
   assert.equal(calls[0].redirect, "manual");
-  assert.deepEqual([...new URLSearchParams(calls[0].body)], [["entry.1", "Path B"], ["entry.2", "Ann"], ["entry.5", "x"], ["entry.5", "z"],
-    ["entry.5", "__other_option__"], ["entry.5.other_option_response", "my own & more"], ["entry.6", "good"], ["entry.7", "bad"], ["entry.8", "abc1234567"]]);
+  assert.deepEqual([...new URLSearchParams(calls[0].body)], [["entry.2", "Ann"], ["entry.5", "x"], ["entry.5", "z"],
+    ["entry.5", "__other_option__"], ["entry.5.other_option_response", "my own & more"], ["entry.6", "good"], ["entry.7", "bad"], ["entry.9", "Yes"], ["entry.10", "it jumped"], ["entry.8", "abc1234567"]]);
 });
-test("feedback: what is missing is named, and answers that aren't on the form are refused", () => {
-  assert.deepEqual(fields(FORM, { ...A, path: "zz" }), { missing: "path" });
-  assert.deepEqual(fields(FORM, { path: "a" }), { missing: "name" });
-  assert.deepEqual(fields(FORM, { ...A, answers: { name: "   ", one: "x" } }), { missing: "name" });
-  assert.deepEqual(fields(FORM, { ...A, answers: { name: "Ann" } }), { missing: "one" });
-  assert.deepEqual(fields(FORM, { ...A, answers: { name: "Ann", one: "nope" } }), { bad: "one" });
-  assert.deepEqual(fields(FORM, { ...A, other: { one: "both" } }), { bad: "one" });
-  assert.deepEqual(fields(FORM, { ...B, answers: { ...B.answers, rate: { r1: "good" } } }), { missing: "rate" });
-  assert.deepEqual(fields(FORM, { ...B, answers: { ...B.answers, rate: { r1: "good", r2: "constructor" } } }), { bad: "rate" });
-  assert.deepEqual(fields(FORM, { ...B, answers: { ...B.answers, many: "x" } }), { missing: "many" });
-  // the other path's answers, left over from changing one's mind, are not sent
-  const l = fields(FORM, { ...A, answers: { ...B.answers, ...A.answers } }).list;
-  assert.ok(!l.some(([k]) => ["entry.5", "entry.6", "entry.7"].includes(k)));
+test("feedback: a name and one yes or no are enough; what is missing is named; answers that aren't on the form are refused", () => {
+  assert.deepEqual(fields(FORM, A).list, [["entry.2", "Ann"], ["entry.9", "No"], ["entry.8", "abc1234567"]]);
+  const a = (x) => ({ ...B, answers: { ...B.answers, ...x } });
+  assert.deepEqual(fields(FORM, {}), { missing: "name" });
+  assert.deepEqual(fields(FORM, a({ name: "   " })), { missing: "name" });
+  assert.deepEqual(fields(FORM, { ...A, answers: { name: "Ann" } }), { missing: "broke" });
+  assert.deepEqual(fields(FORM, a({ broke: "Maybe" })), { bad: "broke" });
+  assert.deepEqual(fields(FORM, a({ one: "nope" })), { bad: "one" });
+  assert.deepEqual(fields(FORM, { ...a({ one: "x" }), other: { one: "both" } }), { bad: "one" });
+  assert.deepEqual(fields(FORM, a({ rate: { r1: "constructor" } })), { bad: "rate" });
+  assert.deepEqual(fields(FORM, a({ rate: { r1: "good" } })).list.filter(([k]) => /[67]$/.test(k)), [["entry.6", "good"]]);   // one row alone is fine
   // line breaks survive in a long answer, control characters don't, and length is capped
-  const long = fields(FORM, { ...A, answers: { ...A.answers, long: "a\r\nb\u0000c" + "é".repeat(9000) } }).list.find(([k]) => k === "entry.4")[1];
+  const long = fields(FORM, a({ what: "a\r\nb\u0000c" + "é".repeat(9000) })).list.find(([k]) => k === "entry.10")[1];
   assert.ok(long.startsWith("a\nb c") && long.length === 4000);
+});
+test("feedback: bug answers go only with a Yes, whatever the page sends", () => {
+  const all = { ...B.answers, what: "typed, then changed to No", where: "not even an option", long: "annoyed" };
+  const keys = (broke) => fields(FORM, { ...B, answers: { ...all, broke }, other: { where: "x" } }).list?.map(([k]) => k);
+  const no = keys("No");
+  assert.ok(!no.some((k) => k.startsWith("entry.10") || k.startsWith("entry.11")) && no.includes("entry.4"));
+  const yes = fields(FORM, { ...B, answers: { ...all, where: "x" } }).list.map(([k]) => k);
+  assert.ok(yes.includes("entry.10") && yes.includes("entry.11") && !yes.includes("entry.4"));
+  // a condition can't be met by something every object has
+  assert.deepEqual(fields({ ...FORM, steps: [{ items: [{ id: "what", type: "long", q: "w", when: ["constructor", Object] }] }] }, A).list, [["entry.8", "abc1234567"]]);
 });
 test("feedback: only Google's own thank-you counts as saved", async () => {
   assert.equal(saved(200, `<div>${MARK}</div>`, MARK), true);
@@ -100,7 +109,7 @@ test("feedback: only Google's own thank-you counts as saved", async () => {
   }
 });
 test("feedback: long answers in any script fit; a form locked without its thank-you text sends nothing; weak codes are refused", async () => {
-  const { out, calls } = await withGoogle(thanks, () => ask("send", { ...A, code: CODE, answers: { name: "語".repeat(200), one: "x", long: "語\n".repeat(1500), left: "語".repeat(9000) } }));
+  const { out, calls } = await withGoogle(thanks, () => ask("send", { ...A, code: CODE, answers: { name: "語".repeat(200), broke: "Yes", what: "語\n".repeat(1500), left: "語".repeat(9000) } }));
   assert.equal(out.status, 200);
   assert.equal(calls.length, 1);
   for (const mark of ["", undefined, "x"]) {
