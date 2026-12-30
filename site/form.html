@@ -23,76 +23,91 @@
     font-weight:400 600; font-style:normal; font-display:swap;
   }
   :root{ --amb:#ffa60c; --red:#ff6b6e; --txt:#cfcac0; --cap:#98938a; --line:#363636; --page:#090909; --w:min(620px, calc(100vw - 48px)); }
+  /* SPACING, one scale for every page. Inside a thought 2 to 8 px, a question to its answers 10, one question to the next 28.
+     Inter is drawn wide for small sizes, so its letters are drawn in a little (its makers' own values): -.011em at 15, -.019em at 22. */
   *{box-sizing:border-box;margin:0;padding:0}
   html{min-height:100%; background:var(--page)}
-  body{color:var(--txt); font:16px/1.5 Inter,-apple-system,system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+  body{color:var(--txt); font:15px/21px Inter,-apple-system,system-ui,sans-serif; letter-spacing:-.011em; -webkit-font-smoothing:antialiased;
        -webkit-text-size-adjust:100%; overflow-x:hidden; min-height:100vh}
   #bg{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0}
   main{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:46px;
-       padding:clamp(40px,9vh,96px) 0 96px}
+       padding:clamp(56px,16vh,180px) 0 96px}
   .logo{display:block; width:calc(var(--w) * .66); height:auto}
   .frame{position:relative; width:var(--w)}
-  .box{background:#0b0b0b; border:1px solid #2a2a2a; padding:30px 28px 24px; outline:none}
+  /* The window glides to its new height (script: THE WINDOW). .view cuts off what doesn't fit yet, with a soft edge that is
+     no taller than the space under the last line, so nothing is faded once it has arrived. */
+  .box{background:#0b0b0b; border:1px solid #2a2a2a; outline:none}
+  .box.glide{transition:height .42s cubic-bezier(.22,1,.36,1)}
+  .view{height:100%; overflow:hidden; overflow:clip; -webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent); mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}
+  .in{padding:26px 28px 24px; display:flow-root}
+  .in>*{animation:come .3s ease-out}
+  @keyframes come{from{opacity:0}}
+  [hidden]{display:none!important}
   .ret{position:absolute; width:26px; height:26px; border:0 solid var(--amb); pointer-events:none}
   .ret.tl{left:-18px; top:-18px; border-width:2px 0 0 2px} .ret.tr{right:-18px; top:-18px; border-width:2px 2px 0 0}
   .ret.bl{left:-18px; bottom:-18px; border-width:0 0 2px 2px} .ret.br{right:-18px; bottom:-18px; border-width:0 2px 2px 0}
   .lock .ret{animation:retLock .42s step-end 1}      /* a new page locks on, like the key box */
   @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
-  h1{font-size:24px; line-height:1.25; font-weight:600; color:#e9e4da}
-  .lead{margin-top:10px} .sign{margin-top:10px; color:var(--amb)}
-  .help{color:var(--cap); font-size:14px; margin-top:4px}
+  h1{font-size:22px; line-height:28px; letter-spacing:-.019em; font-weight:600; color:#e9e4da; text-wrap:balance}
+  .lead{margin-top:8px; text-wrap:pretty} .sign{margin-top:8px; color:var(--amb)}
+  .help{color:var(--cap); font-size:13px; line-height:18px; letter-spacing:-.004em; margin-top:2px; text-wrap:pretty}
   fieldset,.q{border:0; margin-top:28px; min-width:0}
-  legend,.q>label{display:block; font-weight:600; color:#e9e4da; padding:0}
-  .any{white-space:nowrap; font-weight:400; color:var(--cap); font-size:14px; margin-left:8px}
-  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+  h1+fieldset,h1+.q{margin-top:20px} h1+.help+fieldset,h1+.help+.q{margin-top:22px}
+  legend,.q>label{display:block; font-weight:600; color:#e9e4da; padding:0; text-wrap:balance}
+  .any{white-space:nowrap; font-weight:400; color:var(--cap); font-size:13px; margin-left:6px}
+  .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
   .chip{position:relative; display:flex}
   .chip input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; margin:0}
-  .chip span{display:flex; align-items:center; min-height:44px; padding:9px 16px; border:1px solid var(--line); border-radius:5px;
-             background:#040404; line-height:1.3; transition:background-color .15s,color .15s,border-color .15s}
+  .chip span{display:flex; align-items:center; min-height:40px; padding:8px 13px; border:1px solid var(--line); border-radius:5px;
+             background:#040404; line-height:19px; text-wrap:balance; transition:background-color .15s,color .15s,border-color .15s}
   @media (hover:hover){ .chip:hover span{border-color:var(--amb)} }
-  .chip input:checked+span{background:var(--amb); border-color:var(--amb); color:#0a0a0a; font-weight:600}
+  .chip input:checked+span{background:var(--amb); border-color:var(--amb); color:#0a0a0a; -webkit-text-stroke:.35px}   /* bolder without getting wider: nothing moves when you pick */
   .chip input:focus-visible+span{outline:2px solid var(--amb); outline-offset:3px}
   /* the opener: two big choices */
-  .pick{display:flex; width:100%; justify-content:space-between; align-items:center; gap:16px; min-height:60px; padding:12px 18px; margin-top:10px;
-        border:1px solid var(--line); border-radius:5px; background:#040404; color:#e9e4da; font:16px/1.3 Inter,-apple-system,system-ui,sans-serif;
+  .pick{display:flex; width:100%; justify-content:space-between; align-items:center; gap:16px; min-height:48px; padding:10px 14px; margin-top:6px;
+        border:1px solid var(--line); border-radius:5px; background:#040404; color:#e9e4da; font:15px/19px Inter,-apple-system,system-ui,sans-serif; letter-spacing:inherit;
         text-align:left; cursor:pointer; transition:background-color .15s,color .15s,border-color .15s}
-  .pick small{font-size:14px; color:var(--cap); white-space:nowrap}
+  legend+.pick{margin-top:10px}
+  .pick small{font-size:13px; color:var(--cap); white-space:nowrap}
   @media (hover:hover){ .pick:hover{border-color:var(--amb)} }
   .pick:active,.pick[aria-pressed=true]{background:var(--amb); border-color:var(--amb); color:#0a0a0a} .pick:active small,.pick[aria-pressed=true] small{color:#3a2a08}
   .pick:focus-visible{outline:2px solid var(--amb); outline-offset:3px}
   /* the ratings: one row each, four equal parts */
-  .rates{margin-top:18px; display:grid; gap:16px}
-  .rate{border:0; margin:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:7px}
-  .rate legend{font-weight:400; margin-bottom:7px}
+  .rates{margin-top:16px; display:grid; gap:14px}
+  .rate{border:0; margin:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px}
+  .rate legend{font-weight:400; margin-bottom:6px}
   .seg{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px}
-  .seg .chip span{width:100%; justify-content:center; text-align:center; padding:6px 4px; font-size:14px}
-  input.t,textarea,select{width:100%; margin-top:12px; background:#040404; border:1px solid var(--line); border-radius:5px; color:#f0ebe1;
-       caret-color:var(--amb); font:16px/1.45 Inter,-apple-system,system-ui,sans-serif; padding:10px 12px; min-height:46px; outline:none}
-  textarea{min-height:120px; resize:vertical; display:block}
+  .seg .chip span{width:100%; justify-content:center; text-align:center; padding:5px 4px; font-size:14px; line-height:17px}
+  input.t,textarea,select{display:block; width:100%; margin-top:10px; background:#040404; border:1px solid var(--line); border-radius:5px; color:#f0ebe1;
+       caret-color:var(--amb); font:15px/21px Inter,-apple-system,system-ui,sans-serif; letter-spacing:inherit; padding:8px 12px; min-height:40px; outline:none}
+  textarea{min-height:104px; resize:vertical}
   select{appearance:none; -webkit-appearance:none; padding-right:40px; cursor:pointer;
        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ffa60c' stroke-width='1.6'/%3E%3C/svg%3E");
        background-repeat:no-repeat; background-position:right 14px center}
   input.t:focus,textarea:focus,select:focus{border-color:var(--amb)}
-  .err{display:none; color:var(--red); font-size:14px; margin-top:8px} .bad .err{display:block}
-  .nav{display:flex; align-items:center; gap:18px; margin-top:32px}
-  .btn{min-width:126px; min-height:46px; padding:0 22px; border:0; border-radius:5px; background:var(--amb); color:#0a0a0a; margin-left:auto;
-       font:600 16px Inter,-apple-system,system-ui,sans-serif; cursor:pointer; box-shadow:inset 0 0 0 1px var(--amb);
+  .err{color:var(--red); font-size:13px; line-height:18px; margin-top:6px}
+  .nav{display:flex; align-items:center; gap:18px; margin-top:28px}
+  .btn{min-width:112px; min-height:42px; padding:0 20px; border:0; border-radius:5px; background:var(--amb); color:#0a0a0a; margin-left:auto;
+       font:600 15px Inter,-apple-system,system-ui,sans-serif; letter-spacing:inherit; cursor:pointer; box-shadow:inset 0 0 0 1px var(--amb);
        transition:background-color .22s cubic-bezier(.4,0,.2,1), color .22s cubic-bezier(.4,0,.2,1)}
   @media (hover:hover){ .btn:hover{background:#050505; color:var(--amb)} }
   .btn:active{background:var(--amb); color:#0a0a0a; transition-duration:0s}
   .btn:focus-visible,.txt:focus-visible{outline:2px solid var(--amb); outline-offset:3px}
   .btn[disabled],.btn[disabled]:hover{background:#4a3a14; color:#c0a868; box-shadow:none; cursor:default}
-  .txt{background:none; border:0; color:var(--cap); font:16px Inter,-apple-system,system-ui,sans-serif; min-height:46px; min-width:46px; padding:0; cursor:pointer; text-align:left}
+  .txt{background:none; border:0; color:var(--cap); font:15px Inter,-apple-system,system-ui,sans-serif; letter-spacing:inherit; min-height:42px; min-width:44px; padding:0; cursor:pointer; text-align:left}
   .txt:hover{color:var(--amb)}
-  .bar{height:2px; background:#222; margin-top:22px} .bar i{display:block; height:100%; background:var(--amb); transition:width .35s cubic-bezier(.22,1,.36,1)}
+  .bar{height:2px; background:#222; margin-top:20px} .bar i{display:block; height:100%; background:var(--amb); transition:width .35s cubic-bezier(.22,1,.36,1)}
   .fail{margin-top:20px; color:var(--red)} .fail .txt{color:var(--amb); display:block}
+  /* fingers: 44 px to tap, and 16 px in fields, or iPhones zoom the page in */
+  @media (pointer:coarse){ .chip span,input.t,select,.btn,.txt{min-height:44px} input.t,textarea,select{font-size:16px} }
   @media (max-width:430px){
+    .seg .chip span{font-size:13px; padding:5px 1px}
     :root{--w:calc(100vw - 36px)}
-    main{gap:34px; padding-top:36px} .box{padding:24px 18px 20px} .ret{width:22px; height:22px}
+    main{gap:34px; padding-top:64px} .in{padding:20px 18px 18px} .ret{width:22px; height:22px}
     .ret.tl,.ret.tr{top:-11px} .ret.bl,.ret.br{bottom:-11px} .ret.tl,.ret.bl{left:-11px} .ret.tr,.ret.br{right:-11px}
     .logo{width:calc(var(--w) * .8)}
   }
-  @media (prefers-reduced-motion:reduce){ .lock .ret{animation:none} .bar i,.btn,.chip span,.pick{transition:none} }
+  @media (prefers-reduced-motion:reduce){ .lock .ret,.in>*{animation:none} .box.glide,.bar i,.btn,.chip span,.pick{transition:none} }
 </style>
 </head>
 <body>
@@ -101,14 +116,14 @@
   <img class="logo" src="reframex-logo.png" alt="ReframeX by Simo Plugins" width="1240" height="214">
   <div class="frame" id="frame">
     <span class="ret tl"></span><span class="ret tr"></span><span class="ret bl"></span><span class="ret br"></span>
-    <section class="box" id="box" tabindex="-1" aria-live="off"></section>
+    <section class="box" id="box" tabindex="-1" aria-live="off"><div class="view"><div class="in" id="in"></div></div></section>
   </div>
   <noscript>This page needs JavaScript.</noscript>
 </main>
 <script>
 window.__rfxGrid=performance.now()+150;   // the floor builds itself straight away (background script)
 (function(){
-  var box=document.getElementById('box'), frame=document.getElementById('frame');
+  var box=document.getElementById('box'), frame=document.getElementById('frame'), inner=document.getElementById('in');
   var F=null, code='', D=null, busy=false;               // the form, the link's code, the draft
   var KEY='rfx-form', ME='rfx-form-me';
   // Storage can be missing or throw (private windows): the form then simply doesn't remember.
@@ -134,7 +149,29 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     for(i in p){ if(i==='class') e.className=p[i]; else if(i==='text') e.textContent=p[i]; else if(i in e&&i!=='list') e[i]=p[i]; else e.setAttribute(i,p[i]); }
     for(i=2;i<arguments.length;i++) if(arguments[i]) e.append(arguments[i]); return e; }
   function steps(){ return F.steps.filter(function(s){ return !s.path||s.path===D.path; }); }
-  function put(nodes){ box.replaceChildren.apply(box,nodes);
+
+  /* ── THE WINDOW ── its height always follows its contents: a new page glides there, anything that opens in place grows by
+     itself (fold) and the window keeps up with it. A change half-way just heads for the new height from where it is. */
+  var still=matchMedia('(prefers-reduced-motion:reduce)'), glideT=0, seenW=0, swap={t:-1e9}, press={x:-99,y:-99};
+  function follow(){ var h=inner.getBoundingClientRect().height+2, w=box.offsetWidth;
+    if(w!==seenW) box.classList.remove('glide'); seenW=w; box.style.height=h+'px'; }
+  if(window.ResizeObserver) new ResizeObserver(follow).observe(inner);
+  function glide(){ clearTimeout(glideT); box.classList.add('glide'); glideT=setTimeout(function(){ box.classList.remove('glide'); },460); }
+  var SIZE=['height','marginTop','paddingTop','paddingBottom','borderTopWidth','borderBottomWidth','opacity'];
+  function size(e,none){ var c=getComputedStyle(e), o={minHeight:0,overflow:'hidden'}; SIZE.forEach(function(k){ o[k]=none?0:c[k]; }); if(!none) o.height=e.getBoundingClientRect().height+'px'; return o; }
+  function fold(e,show){                                   // opens or closes something in place; press again half-way and it turns back
+    var run=e._fold; if(show===(run?run.show:!e.hidden)) return;
+    if(still.matches||!e.animate){ e.hidden=!show; return; }
+    var from=size(e,e.hidden); if(run){ run.a.onfinish=null; run.a.cancel(); }
+    e.hidden=false;
+    var a=e.animate([from,size(e,!show)],{duration:280,easing:'cubic-bezier(.22,1,.36,1)',fill:'forwards'});
+    e._fold={a:a,show:show}; a.onfinish=function(){ e._fold=null; e.hidden=!show; a.cancel(); };
+  }
+  // The second half of a double press must not land on the page that has just come in under it.
+  addEventListener('click',function(e){ if(!e.isTrusted||!e.detail) return;
+    if(performance.now()-swap.t<450&&Math.abs(e.clientX-swap.x)<12&&Math.abs(e.clientY-swap.y)<12){ e.preventDefault(); e.stopPropagation(); return; }
+    press={x:e.clientX,y:e.clientY}; },true);
+  function put(nodes){ if(box.style.height) glide(); inner.replaceChildren.apply(inner,nodes); swap={t:performance.now(),x:press.x,y:press.y};
     frame.classList.remove('lock'); void frame.offsetWidth; frame.classList.add('lock'); }
 
   async function post(what,body){
@@ -150,7 +187,8 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
   /* ── one question ── */
   function chip(kind,name,v,on,label){ var i=el('input',{type:kind,name:name,value:v}); i.checked=on;
     return el('label',{class:'chip'},i,el('span',{text:label||v})); }
-  function err(t){ return el('p',{class:'err',role:'alert',text:t}); }
+  function err(t){ return el('p',{class:'err',role:'alert',text:t,hidden:true}); }
+  function bad(w,on){ w.classList.toggle('bad',on); fold(w.querySelector('.err'),on); }
   function question(q){
     var id='q-'+q.id, a=D.answers[q.id], w, i;
     if(q.type==='text'||q.type==='long'||q.type==='select'){
@@ -181,7 +219,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
       var box2=null, more=null, read=function(){
         var on=[].slice.call(set.querySelectorAll('input:checked')), v=on.filter(function(x){ return x!==box2; }).map(function(x){ return x.value; });
         D.answers[q.id]=many?v:v[0];
-        if(more){ more.hidden=!box2.checked; if(box2.checked) D.other[q.id]=more.value; else delete D.other[q.id]; }
+        if(more){ fold(more,box2.checked); if(box2.checked) D.other[q.id]=more.value; else delete D.other[q.id]; }
         ok(w); keep(); };
       if(q.other){ var oc=chip(many?'checkbox':'radio',id,'other',typeof D.other[q.id]==='string','Something else'); box2=oc.firstChild; set.append(oc);
         more=el('input',{class:'t',type:'text',maxLength:200,placeholder:'What was it?','aria-label':q.q+' Something else'});
@@ -192,7 +230,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     }
     w.dataset.q=q.id; return w;
   }
-  function ok(w){ w.classList.remove('bad'); }
+  function ok(w){ bad(w,false); }
   function has(q){ var a=D.answers[q.id], o=D.other[q.id];
     if(q.type==='rate') return q.rows.every(function(r){ return q.cols.indexOf((a||{})[r])>=0; });
     if(typeof o==='string'&&q.other) return !!o.trim();
@@ -202,19 +240,21 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     step.items.forEach(function(q){
       var w=box.querySelector('[data-q="'+q.id+'"]'), wrong=typeof D.other[q.id]==='string'&&!D.other[q.id].trim();
       if(!(q.req&&!has(q))&&!wrong) return;
-      if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(q.cols.indexOf((D.answers[q.id]||{})[f.dataset.row])<0){ f.classList.add('bad'); first=first||f; } });
-      else { if(wrong) w.querySelector('.err').textContent='Say what it was, or unpick it.'; w.classList.add('bad'); first=first||w; } });
+      if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(q.cols.indexOf((D.answers[q.id]||{})[f.dataset.row])<0){ bad(f,true); first=first||f; } });
+      else { if(wrong) w.querySelector('.err').textContent='Say what it was, or unpick it.'; bad(w,true); first=first||w; } });
     if(first){ var i=wantsText(first)||first.querySelector('input,select,textarea'); i.focus({preventScroll:true}); first.scrollIntoView({block:'center'}); }
     return !first;
   }
   function wantsText(w){ var t=w.querySelector('input.t'); return t&&!t.hidden?t:null; }
 
   /* ── the pages ── */
+  try{ history.scrollRestoration='manual'; }catch(e){}
   function go(n,push){ D.step=n; keep(); show();
     try{ history[push?'pushState':'replaceState']({s:n},''); }catch(e){}
-    scrollTo(0,0); box.focus({preventScroll:true}); }
+    up(); box.focus({preventScroll:true}); }
+  function up(){ scrollTo({top:0,behavior:still.matches?'auto':'smooth'}); }
   addEventListener('popstate',function(e){ if(!F||!D||busy) return; if(document.getElementById('done')) return;
-    D.step=Math.min(e.state&&e.state.s>0?e.state.s:0,D.path?steps().length:0); keep(); show(); scrollTo(0,0); });
+    D.step=Math.min(e.state&&e.state.s>0?e.state.s:0,D.path?steps().length:0); keep(); show(); up(); });
   function show(){
     var list=steps(), n=D.path?Math.min(Math.max(D.step|0,0),list.length):0; D.step=n;
     if(n===0){
@@ -248,7 +288,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     var p=el('div',{class:'fail',role:'alert'},el('p',{text:why})), c=el('button',{type:'button',class:'txt',text:'Copy my answers'});
     c.addEventListener('click',async function(){ try{ await navigator.clipboard.writeText(plain()); c.textContent='Copied. Send them to me instead.'; }
       catch(e){ var t=el('textarea',{readOnly:true}); t.value=plain(); c.replaceWith(t); t.select(); } });
-    p.append(c); f.append(p); p.scrollIntoView({block:'nearest'});
+    p.append(c); p.hidden=true; f.append(p); fold(p,true); p.scrollIntoView({block:'nearest'});
   }
   function plain(){ var out=[]; steps().forEach(function(s){ s.items.forEach(function(q){ var a=D.answers[q.id], o=D.other[q.id];
       if(q.type==='rate') q.rows.forEach(function(r){ out.push(r+': '+((a||{})[r]||'')); });
@@ -260,7 +300,7 @@ window.__rfxGrid=performance.now()+150;   // the floor builds itself straight aw
     var b=el('button',{type:'button',class:'btn',text:'Send another'}); b.addEventListener('click',function(){ go(0,false); });
     var h=el('h1',{id:'done',text:F.done.title,tabIndex:-1}); h.style.outline='none';
     put([h,el('p',{class:'lead',text:F.done.text[path]}),el('p',{class:'sign',text:F.done.sign}),el('div',{class:'nav'},b)]);
-    scrollTo(0,0); h.focus({preventScroll:true});
+    up(); h.focus({preventScroll:true});
   }
 
   /* ── opening it: the code sits after the # in the link, so it is never in a server's log ── */
