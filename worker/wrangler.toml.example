@@ -40,6 +40,12 @@ name = "UPDATE_LIMIT"
 namespace_id = "36003"
 simple = { limit = 30, period = 60 }
 
+# The tester form (/form): opening it and sending it. Its own count, apart from the page's.
+[[ratelimits]]
+name = "FORM_LIMIT"
+namespace_id = "36004"
+simple = { limit = 20, period = 60 }
+
 # M496: POST /link/cert goes to the reframex-link Worker (trusted certificate for the phone link). That Worker holds the DNS
 # token and the ACME key; this one holds none of them. It has no address of its own: only this binding reaches it.
 # It must already be deployed (link-worker/), or this Worker's deploy fails.

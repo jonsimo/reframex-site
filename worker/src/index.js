@@ -17,6 +17,7 @@
 //   POST /link/cert        forwarded to the reframex-link Worker (service binding LINK, M496 route B: trusted certificates for
 //                          the phone link). 503 {"error":"not configured"} until that binding exists. The DNS token and the
 //                          ACME key live only in reframex-link, never here.
+//   POST /form/open, /form/send   the tester form at /form. All of it is in form.js.
 //   GET  /download/<ticket> streams the ONE notarized .pkg (the same file for every valid key) from the PRIVATE
 //                          GitHub release, using a read-only token held as a Worker secret. The browser never sees
 //                          where the file lives or the token.
@@ -33,6 +34,7 @@
 import { readKey, keyIsUsable } from "./key.js";
 import { makeTicket, readTicket } from "./ticket.js";
 import { latestRelease, fetchAsset } from "./releases.js";
+import { form } from "./form.js";
 
 const MAX_BODY = 4096;
 
@@ -299,6 +301,7 @@ export default {
     if (url.pathname === "/check") return check(request, env);
     if (url.pathname === "/update") return update(request, env);
     if (url.pathname.startsWith("/link/")) return link(request, env);
+    if (url.pathname === "/form/open" || url.pathname === "/form/send") return form(request, env, url.pathname.slice(6), { json, limited });
     if (url.pathname.startsWith("/download/gk/")) return gkDownload(request, env, url.pathname.slice("/download/gk/".length));
     if (url.pathname.startsWith("/download/")) return download(request, env, url.pathname.slice("/download/".length));
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method not allowed" });

@@ -1,0 +1,95 @@
+// Copyright (c) 2026 Jon Simo Inc. All rights reserved.
+// The tester form's server side, with a made-up form and a stand-in for Google Forms. Its own run: node --test test/form.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+import { seal, unseal, fields, saved } from "../src/form.js";
+
+const CODE = "TEST0000TEST0000TEST", MARK = "SAVED-TEST";
+const FORM = {
+  title: "t", path: { q: "p", opts: [{ v: "a", label: "Path A" }, { v: "b", label: "Path B" }] },
+  steps: [
+    { items: [{ id: "name", type: "text", q: "n", req: true }] },
+    { path: "a", items: [{ id: "one", type: "one", q: "o", req: true, other: true, opts: ["x", "y"] }, { id: "long", type: "long", q: "l" }] },
+    { path: "b", items: [{ id: "many", type: "many", q: "m", req: true, other: true, opts: ["x", "y", "z"] },
+      { id: "rate", type: "rate", q: "r", req: true, rows: ["r1", "r2"], cols: ["bad", "good"] }] }],
+  to: { id: "1FAIpQLTestTestTestTestTest", mark: MARK, entries: { path: "1", name: "2", one: "3", long: "4", many: "5", "rate/r1": "6", "rate/r2": "7", ref: "8" } },
+};
+const DATA = await seal(FORM, CODE);
+const A = { path: "a", ref: "abc1234567", answers: { name: "Ann", one: "x" }, other: {} };
+const B = { path: "b", ref: "abc1234567", answers: { name: "Ann", many: ["x", "z"], rate: { r1: "good", r2: "bad" } }, other: {} };
+const ask = (what, body, env = {}, init = {}) => worker.fetch(new Request("https://reframex.jonsimo.com/form/" + what,
+  { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...init }), { FORM_DATA: DATA, ...env });
+async function withGoogle(answer, run) {
+  const real = globalThis.fetch, calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), body: String(init.body), redirect: init.redirect }); return answer(); };
+  try { return { out: await run(), calls }; } finally { globalThis.fetch = real; }
+}
+const thanks = () => new Response(`<html><div>${MARK}</div></html>`);
+
+test("feedback: the right code opens the form, and never says where the answers go", async () => {
+  const r = await ask("open", { code: "test0000-test0000-test" }), t = await r.text();
+  assert.equal(r.status, 200);
+  assert.equal(JSON.parse(t).form.title, "t");
+  assert.ok(!t.includes("1FAIp") && !t.includes("entries") && !t.includes(MARK));
+  assert.equal(r.headers.get("cache-control"), "no-store");
+});
+test("feedback: a wrong, short, missing or odd code is refused, for sending too, and Google is never asked", async () => {
+  const { calls } = await withGoogle(thanks, async () => {
+    for (const code of ["TEST0000TEST0000TESU", "TEST", "", undefined, 5, null, {}, "x".repeat(9000)])
+      for (const what of ["open", "send"]) assert.equal((await ask(what, { ...A, code })).status, 403, String(code).slice(0, 30));
+  });
+  assert.equal(calls.length, 0);
+  assert.equal(await unseal("not base64!", CODE), null);
+  assert.equal(await unseal(DATA.slice(0, -8) + "AAAAAAA=", CODE), null);
+});
+test("feedback: no form yet, GET, a body that isn't JSON or is too big", async () => {
+  assert.equal((await ask("open", { code: CODE }, { FORM_DATA: await seal({ ...FORM, to: undefined }, CODE) })).status, 200);
+  assert.equal((await ask("send", { ...A, code: CODE }, { FORM_DATA: await seal({ ...FORM, to: undefined }, CODE) })).status, 503);
+  assert.equal((await worker.fetch(new Request("https://reframex.jonsimo.com/form/open"), { FORM_DATA: DATA })).status, 405);
+  assert.equal((await ask("open", 0, {}, { body: "{" })).status, 400);
+  assert.equal((await ask("send", { ...A, code: CODE, answers: { name: "x".repeat(40000) } })).status, 400);
+  assert.equal((await ask("open", { code: CODE }, { FORM_LIMIT: { limit: async () => ({ success: false }) } })).status, 429);
+});
+test("feedback: a send reaches Google with every answer in its own field", async () => {
+  const { out, calls } = await withGoogle(thanks, () => ask("send", { ...B, code: CODE, other: { many: " my own & more " } }));
+  assert.equal(out.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, "https://docs.google.com/forms/d/e/1FAIpQLTestTestTestTestTest/formResponse");
+  assert.equal(calls[0].redirect, "manual");
+  assert.deepEqual([...new URLSearchParams(calls[0].body)], [["entry.1", "Path B"], ["entry.2", "Ann"], ["entry.5", "x"], ["entry.5", "z"],
+    ["entry.5", "__other_option__"], ["entry.5.other_option_response", "my own & more"], ["entry.6", "good"], ["entry.7", "bad"], ["entry.8", "abc1234567"]]);
+});
+test("feedback: what is missing is named, and answers that aren't on the form are refused", () => {
+  assert.deepEqual(fields(FORM, { ...A, path: "zz" }), { missing: "path" });
+  assert.deepEqual(fields(FORM, { path: "a" }), { missing: "name" });
+  assert.deepEqual(fields(FORM, { ...A, answers: { name: "   ", one: "x" } }), { missing: "name" });
+  assert.deepEqual(fields(FORM, { ...A, answers: { name: "Ann" } }), { missing: "one" });
+  assert.deepEqual(fields(FORM, { ...A, answers: { name: "Ann", one: "nope" } }), { bad: "one" });
+  assert.deepEqual(fields(FORM, { ...A, other: { one: "both" } }), { bad: "one" });
+  assert.deepEqual(fields(FORM, { ...B, answers: { ...B.answers, rate: { r1: "good" } } }), { missing: "rate" });
+  assert.deepEqual(fields(FORM, { ...B, answers: { ...B.answers, rate: { r1: "good", r2: "constructor" } } }), { bad: "rate" });
+  assert.deepEqual(fields(FORM, { ...B, answers: { ...B.answers, many: "x" } }), { missing: "many" });
+  // the other path's answers, left over from changing one's mind, are not sent
+  const l = fields(FORM, { ...A, answers: { ...B.answers, ...A.answers } }).list;
+  assert.ok(!l.some(([k]) => ["entry.5", "entry.6", "entry.7"].includes(k)));
+  // line breaks survive in a long answer, control characters don't, and length is capped
+  const long = fields(FORM, { ...A, answers: { ...A.answers, long: "a\r\nb\u0000c" + "é".repeat(9000) } }).list.find(([k]) => k === "entry.4")[1];
+  assert.ok(long.startsWith("a\nb c") && long.length === 4000);
+});
+test("feedback: only Google's own thank-you counts as saved", async () => {
+  assert.equal(saved(200, `<div>${MARK}</div>`, MARK), true);
+  assert.equal(saved(200, `<form action="x"></form><script>"${MARK}"</script>`, MARK), false);   // the form again: refused
+  const send = () => ask("send", { ...A, code: CODE });
+  for (const [answer, status, error] of [
+    [() => new Response("<form></form>" + MARK, { status: 400 }), 502, "not saved"],
+    [() => new Response("closed"), 502, "not saved"],
+    [() => new Response(null, { status: 302, headers: { location: "https://accounts.google.com/" } }), 502, "not saved"],
+    [() => new Response("", { status: 429 }), 502, "not saved"],
+    [() => { throw new DOMException("slow", "TimeoutError"); }, 504, "unsure"],
+  ]) {
+    const { out } = await withGoogle(answer, send);
+    assert.equal(out.status, status);
+    assert.equal((await out.json()).error, error);
+  }
+});

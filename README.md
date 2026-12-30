@@ -9,8 +9,10 @@ It works like Lazy Editor Helper's page (lazy.jonsimo.com): one Cloudflare Worke
 from the same address.
 
 ```
-site/                 the page: index.html (one file, no build), logo, og.jpg, favicon, Inter subset + OFL
+site/                 the page: index.html (one file, no build), logo, og.jpg, favicon, Inter subset + OFL; form.html (the tester form)
 worker/src/index.js   the Worker: page + POST /check + GET /download/<ticket>
+worker/src/form.js    the tester form at /form: opens it for the code in the link, passes answers to Google Forms
+worker/src/form-data.js its questions, locked with that code (empty = off). Never put a question or a form id in plain text here
 worker/src/key.js     JSIKEY2 check (same rules as the activation Worker)
 worker/src/ticket.js  15-minute signed download links
 worker/src/releases.js the builds: newest rfx- release in jonsimo/alpha-tracker-releases (.pkg + manifest.json)

@@ -27,6 +27,7 @@ if (!/run_worker_first\s*=\s*true/.test(t)) fail("run_worker_first must be true 
 const cd = val("compatibility_date") || "";
 if (!(cd && cd <= "2026-08-01")) fail("compatibility_date must be 2026-08-01 or earlier (Jon's wrangler 4.123.0)");
 if (/^\s*GITHUB_API\s*=/m.test(t)) fail("GITHUB_API is a test-only setting; remove it");
+if (/^\s*FORM_DATA\s*=/m.test(t)) fail("FORM_DATA is a test-only setting; remove it");
 if (/^\s*(DOWNLOAD_SECRET|GITHUB_TOKEN)\s*=/m.test(t)) fail("a secret is written in wrangler.toml; it must be set with `wrangler secret put` only");
 
 const pub = val("KEY_PUBLIC_HEX");
@@ -36,7 +37,7 @@ if (val("RELEASE_REPO") !== "jonsimo/alpha-tracker-releases") fail('RELEASE_REPO
 if (val("RELEASE_TAG") && !/^rfx-v\d+\.\d+\.\d+-b\d+$/.test(val("RELEASE_TAG"))) fail("RELEASE_TAG must be an rfx-v<x.y.z>-b<build> tag, or empty");
 else if (val("RELEASE_TAG")) warn("RELEASE_TAG pins one build; newer rfx- builds are NOT served while it is set");
 if (/^\s*(RELEASE_ASSET|RELEASE_VERSION)\s*=/m.test(t)) fail("RELEASE_ASSET / RELEASE_VERSION are gone: manifest.json in the release says both now");
-for (const n of ["CHECK_LIMIT", "DOWNLOAD_LIMIT", "UPDATE_LIMIT"]) if (!t.includes(`name = "${n}"`)) fail(`the ${n} rate limit is missing`);
+for (const n of ["CHECK_LIMIT", "DOWNLOAD_LIMIT", "UPDATE_LIMIT", "FORM_LIMIT"]) if (!t.includes(`name = "${n}"`)) fail(`the ${n} rate limit is missing`);
 for (const id of (val("REVOKED") || "").split(/[\s,]+/).filter(Boolean))
   if (!/^[0-9A-HJKMNP-TV-Z]{16}$/i.test(id)) fail("REVOKED has an entry that is not a 16-character key id");
 const be = Number(val("BUILD_ENDS") || "0");

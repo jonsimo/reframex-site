@@ -27,6 +27,9 @@ jobs:
       - name: Unit tests
         working-directory: worker
         run: node --test test/unit.test.mjs
+      - name: Unit tests (tester form)
+        working-directory: worker
+        run: node --test test/form.test.mjs
       - name: Unit tests (reframex-link)
         working-directory: link-worker
         run: node --test test/unit.test.mjs

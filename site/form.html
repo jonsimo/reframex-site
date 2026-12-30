@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<title>ReframeX feedback</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:site_name" content="ReframeX">
+<meta property="og:title" content="ReframeX feedback">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://reframex.jonsimo.com/og.jpg?v=3">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  /* Copyright (c) 2026 Jon Simo Inc. All rights reserved.
+     The tester form, in the look of index.html: same black, amber, Inter, box, corner brackets and floor.
+     No questions are written here (the repo is public): they come from /form/open, for the code in the link. */
+  @font-face{
+    font-family:"Inter"; src:url("fonts/Inter-subset.woff") format("woff");
+    font-weight:400 600; font-style:normal; font-display:swap;
+  }
+  :root{ --amb:#ffa60c; --red:#ff6b6e; --txt:#cfcac0; --cap:#98938a; --line:#363636; --page:#090909; --w:min(620px, calc(100vw - 48px)); }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{min-height:100%; background:var(--page)}
+  body{color:var(--txt); font:16px/1.5 Inter,-apple-system,system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+       -webkit-text-size-adjust:100%; overflow-x:hidden; min-height:100vh}
+  #bg{position:fixed; inset:0; width:100%; height:100%; display:block; z-index:0}
+  main{position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:46px;
+       padding:clamp(40px,9vh,96px) 0 96px}
+  .logo{display:block; width:calc(var(--w) * .66); height:auto}
+  .frame{position:relative; width:var(--w)}
+  .box{background:#0b0b0b; border:1px solid #2a2a2a; padding:30px 28px 24px; outline:none}
+  .ret{position:absolute; width:26px; height:26px; border:0 solid var(--amb); pointer-events:none}
+  .ret.tl{left:-18px; top:-18px; border-width:2px 0 0 2px} .ret.tr{right:-18px; top:-18px; border-width:2px 2px 0 0}
+  .ret.bl{left:-18px; bottom:-18px; border-width:0 0 2px 2px} .ret.br{right:-18px; bottom:-18px; border-width:0 2px 2px 0}
+  .lock .ret{animation:retLock .42s step-end 1}      /* a new page locks on, like the key box */
+  @keyframes retLock{0%{opacity:1}8%{opacity:.15}16%{opacity:1}26%{opacity:.3}34%{opacity:1}48%{opacity:.55}58%{opacity:1}100%{opacity:1}}
+  h1{font-size:24px; line-height:1.25; font-weight:600; color:#e9e4da}
+  .lead{margin-top:10px} .sign{margin-top:10px; color:var(--amb)}
+  .help{color:var(--cap); font-size:14px; margin-top:4px}
+  fieldset,.q{border:0; margin-top:28px; min-width:0}
+  legend,.q>label{display:block; font-weight:600; color:#e9e4da; padding:0}
+  .any{white-space:nowrap; font-weight:400; color:var(--cap); font-size:14px; margin-left:8px}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px}
+  .chip{position:relative; display:flex}
+  .chip input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; margin:0}
+  .chip span{display:flex; align-items:center; min-height:44px; padding:9px 16px; border:1px solid var(--line); border-radius:5px;
+             background:#040404; line-height:1.3; transition:background-color .15s,color .15s,border-color .15s}
+  @media (hover:hover){ .chip:hover span{border-color:var(--amb)} }
+  .chip input:checked+span{background:var(--amb); border-color:var(--amb); color:#0a0a0a; font-weight:600}
+  .chip input:focus-visible+span{outline:2px solid var(--amb); outline-offset:3px}
+  /* the opener: two big choices */
+  .pick{display:flex; width:100%; justify-content:space-between; align-items:center; gap:16px; min-height:60px; padding:12px 18px; margin-top:10px;
+        border:1px solid var(--line); border-radius:5px; background:#040404; color:#e9e4da; font:16px/1.3 Inter,-apple-system,system-ui,sans-serif;
+        text-align:left; cursor:pointer; transition:background-color .15s,color .15s,border-color .15s}
+  .pick small{font-size:14px; color:var(--cap); white-space:nowrap}
+  @media (hover:hover){ .pick:hover{border-color:var(--amb)} }
+  .pick:active,.pick[aria-pressed=true]{background:var(--amb); border-color:var(--amb); color:#0a0a0a} .pick:active small,.pick[aria-pressed=true] small{color:#3a2a08}
+  .pick:focus-visible{outline:2px solid var(--amb); outline-offset:3px}
+  /* the ratings: one row each, four equal parts */
+  .rates{margin-top:18px; display:grid; gap:16px}
+  .rate{border:0; margin:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:7px}
+  .rate legend{font-weight:400; margin-bottom:7px}
+  .seg{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px}
+  .seg .chip span{width:100%; justify-content:center; text-align:center; padding:6px 4px; font-size:14px}
+  input.t,textarea,select{width:100%; margin-top:12px; background:#040404; border:1px solid var(--line); border-radius:5px; color:#f0ebe1;
+       caret-color:var(--amb); font:16px/1.45 Inter,-apple-system,system-ui,sans-serif; padding:10px 12px; min-height:46px; outline:none}
+  textarea{min-height:120px; resize:vertical; display:block}
+  select{appearance:none; -webkit-appearance:none; padding-right:40px; cursor:pointer;
+       background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ffa60c' stroke-width='1.6'/%3E%3C/svg%3E");
+       background-repeat:no-repeat; background-position:right 14px center}
+  input.t:focus,textarea:focus,select:focus{border-color:var(--amb)}
+  .err{display:none; color:var(--red); font-size:14px; margin-top:8px} .bad .err{display:block}
+  .nav{display:flex; align-items:center; gap:18px; margin-top:32px}
+  .btn{min-width:126px; min-height:46px; padding:0 22px; border:0; border-radius:5px; background:var(--amb); color:#0a0a0a; margin-left:auto;
+       font:600 16px Inter,-apple-system,system-ui,sans-serif; cursor:pointer; box-shadow:inset 0 0 0 1px var(--amb);
+       transition:background-color .22s cubic-bezier(.4,0,.2,1), color .22s cubic-bezier(.4,0,.2,1)}
+  @media (hover:hover){ .btn:hover{background:#050505; color:var(--amb)} }
+  .btn:active{background:var(--amb); color:#0a0a0a; transition-duration:0s}
+  .btn:focus-visible,.txt:focus-visible{outline:2px solid var(--amb); outline-offset:3px}
+  .btn[disabled],.btn[disabled]:hover{background:#4a3a14; color:#c0a868; box-shadow:none; cursor:default}
+  .txt{background:none; border:0; color:var(--cap); font:16px Inter,-apple-system,system-ui,sans-serif; min-height:46px; min-width:46px; padding:0; cursor:pointer; text-align:left}
+  .txt:hover{color:var(--amb)}
+  .bar{height:2px; background:#222; margin-top:22px} .bar i{display:block; height:100%; background:var(--amb); transition:width .35s cubic-bezier(.22,1,.36,1)}
+  .fail{margin-top:20px; color:var(--red)} .fail .txt{color:var(--amb); display:block}
+  @media (max-width:430px){
+    :root{--w:calc(100vw - 36px)}
+    main{gap:34px; padding-top:36px} .box{padding:24px 18px 20px} .ret{width:22px; height:22px}
+    .ret.tl,.ret.tr{top:-11px} .ret.bl,.ret.br{bottom:-11px} .ret.tl,.ret.bl{left:-11px} .ret.tr,.ret.br{right:-11px}
+    .logo{width:calc(var(--w) * .8)}
+  }
+  @media (prefers-reduced-motion:reduce){ .lock .ret{animation:none} .bar i,.btn,.chip span,.pick{transition:none} }
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main>
+  <img class="logo" src="reframex-logo.png" alt="ReframeX by Simo Plugins" width="1240" height="214">
+  <div class="frame" id="frame">
+    <span class="ret tl"></span><span class="ret tr"></span><span class="ret bl"></span><span class="ret br"></span>
+    <section class="box" id="box" tabindex="-1" aria-live="off"></section>
+  </div>
+  <noscript>This page needs JavaScript.</noscript>
+</main>
+<script>
+window.__rfxGrid=performance.now()+150;   // the floor builds itself straight away (background script)
+(function(){
+  var box=document.getElementById('box'), frame=document.getElementById('frame');
+  var F=null, code='', D=null, busy=false;               // the form, the link's code, the draft
+  var KEY='rfx-form', ME='rfx-form-me';
+  // Storage can be missing or throw (private windows): the form then simply doesn't remember.
+  function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+  function store(k,v){ try{ v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+  function newRef(){ var a=new Uint8Array(10), s=''; crypto.getRandomValues(a); a.forEach(function(b){ s+=(b%36).toString(36); }); return s; }
+  function blank(){ var me=load(ME)||{}, a={}; for(var k in me) if(typeof me[k]==='string') a[k]=me[k];
+    return {ref:newRef(), path:'', step:0, answers:a, other:{}}; }
+  function draft(){ var d=load(KEY);
+    return d&&typeof d==='object'&&typeof d.ref==='string'&&d.answers&&typeof d.answers==='object'&&d.other&&typeof d.other==='object'?d:blank(); }
+  function keep(){ store(KEY,D); }
+
+  function el(t,p){ var e=document.createElement(t), i; p=p||{};
+    for(i in p){ if(i==='class') e.className=p[i]; else if(i==='text') e.textContent=p[i]; else if(i in e&&i!=='list') e[i]=p[i]; else e.setAttribute(i,p[i]); }
+    for(i=2;i<arguments.length;i++) if(arguments[i]) e.append(arguments[i]); return e; }
+  function steps(){ return F.steps.filter(function(s){ return !s.path||s.path===D.path; }); }
+  function put(nodes){ box.replaceChildren.apply(box,nodes);
+    frame.classList.remove('lock'); void frame.offsetWidth; frame.classList.add('lock'); }
+
+  async function post(what,body){
+    var c=new AbortController(), t=setTimeout(function(){ c.abort(); },20000), r, j=null;
+    try{ r=await fetch('/form/'+what,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),
+           cache:'no-store',credentials:'omit',signal:c.signal});
+      try{ j=await r.json(); }catch(e){}
+      return {status:r.status, j:j||{}}; }
+    catch(e){ return {status:0, j:{}}; }
+    finally{ clearTimeout(t); }
+  }
+
+  /* ── one question ── */
+  function chip(kind,name,v,on,label){ var i=el('input',{type:kind,name:name,value:v}); i.checked=on;
+    return el('label',{class:'chip'},i,el('span',{text:label||v})); }
+  function err(t){ return el('p',{class:'err',role:'alert',text:t}); }
+  function question(q){
+    var id='q-'+q.id, a=D.answers[q.id], w, i;
+    if(q.type==='text'||q.type==='long'||q.type==='select'){
+      w=el('div',{class:'q'}); w.append(el('label',{text:q.q,'for':id}));
+      if(q.help) w.append(el('p',{class:'help',id:id+'-h',text:q.help}));
+      if(q.type==='select'){ i=el('select',{id:id}); i.append(el('option',{value:'',text:'Choose'}));
+        q.opts.forEach(function(o){ i.append(el('option',{value:o,text:o})); });
+        i.value=q.opts.indexOf(a)>=0?a:''; if(!i.value) delete D.answers[q.id]; }
+      else { i=el(q.type==='long'?'textarea':'input',{id:id,maxLength:q.type==='long'?3000:200}); if(q.type==='text'){ i.type='text'; i.className='t'; }
+        if(q.auto) i.setAttribute('autocomplete',q.auto); i.value=typeof a==='string'?a:''; }
+      if(q.help) i.setAttribute('aria-describedby',id+'-h');
+      i.addEventListener(q.type==='select'?'change':'input',function(){ D.answers[q.id]=i.value; ok(w); keep(); });
+      w.append(i,err(q.type==='select'?'Pick one.':'This one I need.'));
+    } else if(q.type==='rate'){
+      w=el('div',{class:'q'}); w.style.marginTop='0'; var rs=el('div',{class:'rates'});
+      if(!a||typeof a!=='object') a=D.answers[q.id]={};
+      q.rows.forEach(function(r,n){ var f=el('fieldset',{class:'rate'}), seg=el('div',{class:'seg'});
+        q.cols.forEach(function(c){ seg.append(chip('radio',id+'-'+n,c,a[r]===c)); });
+        f.append(el('legend',{text:r}),seg,err('Pick one.')); f.dataset.row=r;
+        seg.addEventListener('change',function(e){ a[r]=e.target.value; ok(f); keep(); }); rs.append(f); });
+      w.append(rs);
+    } else {
+      var many=q.type==='many', set=el('div',{class:'chips'}), l=el('legend',{text:q.q});
+      w=el('fieldset'); if(many) l.append(el('span',{class:'any',text:'pick any'}));
+      var have=(many?(Array.isArray(a)?a:[]):[a]).filter(function(v){ return q.opts.indexOf(v)>=0; });
+      if(a!==undefined) D.answers[q.id]=many?have:have[0];
+      q.opts.forEach(function(o){ set.append(chip(many?'checkbox':'radio',id,o,have.indexOf(o)>=0)); });
+      var box2=null, more=null, read=function(){
+        var on=[].slice.call(set.querySelectorAll('input:checked')), v=on.filter(function(x){ return x!==box2; }).map(function(x){ return x.value; });
+        D.answers[q.id]=many?v:v[0];
+        if(more){ more.hidden=!box2.checked; if(box2.checked) D.other[q.id]=more.value; else delete D.other[q.id]; }
+        ok(w); keep(); };
+      if(q.other){ var oc=chip(many?'checkbox':'radio',id,'other',typeof D.other[q.id]==='string','Something else'); box2=oc.firstChild; set.append(oc);
+        more=el('input',{class:'t',type:'text',maxLength:200,placeholder:'What was it?','aria-label':q.q+' Something else'});
+        more.value=D.other[q.id]||''; more.hidden=!box2.checked; more.addEventListener('input',read); }
+      set.addEventListener('change',function(e){ read(); if(e.target===box2&&box2.checked) more.focus(); });
+      w.append(l); if(q.help) w.append(el('p',{class:'help',text:q.help}));
+      w.append(set); if(more) w.append(more); w.append(err(many?'Pick at least one.':'Pick one.'));
+    }
+    w.dataset.q=q.id; return w;
+  }
+  function ok(w){ w.classList.remove('bad'); }
+  function has(q){ var a=D.answers[q.id], o=D.other[q.id];
+    if(q.type==='rate') return q.rows.every(function(r){ return q.cols.indexOf((a||{})[r])>=0; });
+    if(typeof o==='string'&&q.other) return !!o.trim();
+    return Array.isArray(a)?a.length>0:typeof a==='string'&&!!a.trim(); }
+  function check(step){                                    // marks what is missing and goes to the first of them
+    var first=null;
+    step.items.forEach(function(q){
+      var w=box.querySelector('[data-q="'+q.id+'"]'), wrong=typeof D.other[q.id]==='string'&&!D.other[q.id].trim();
+      if(!(q.req&&!has(q))&&!wrong) return;
+      if(q.type==='rate') [].forEach.call(w.querySelectorAll('.rate'),function(f){ if(!(D.answers[q.id]||{})[f.dataset.row]){ f.classList.add('bad'); first=first||f; } });
+      else { if(wrong) w.querySelector('.err').textContent='Say what it was, or unpick it.'; w.classList.add('bad'); first=first||w; } });
+    if(first){ var i=wantsText(first)||first.querySelector('input,select,textarea'); i.focus({preventScroll:true}); first.scrollIntoView({block:'center'}); }
+    return !first;
+  }
+  function wantsText(w){ var t=w.querySelector('input.t'); return t&&!t.hidden?t:null; }
+
+  /* ── the pages ── */
+  function go(n,push){ D.step=n; keep(); show();
+    try{ history[push?'pushState':'replaceState']({s:n},''); }catch(e){}
+    scrollTo(0,0); box.focus({preventScroll:true}); }
+  addEventListener('popstate',function(e){ if(!F||!D||busy) return; if(document.getElementById('done')) return;
+    D.step=Math.min(e.state&&e.state.s>0?e.state.s:0,D.path?steps().length:0); keep(); show(); scrollTo(0,0); });
+  function show(){
+    var list=steps(), n=D.path?Math.min(Math.max(D.step|0,0),list.length):0; D.step=n;
+    if(n===0){
+      var fs=el('fieldset',{},el('legend',{text:F.path.q}));      // buttons: arrow keys on radios would jump ahead
+      F.path.opts.forEach(function(o){ var b=el('button',{type:'button',class:'pick','aria-pressed':String(D.path===o.v)},el('span',{text:o.label}),o.note?el('small',{text:o.note}):null);
+        b.addEventListener('click',function(){ D.path=o.v; go(1,true); }); fs.append(b); });
+      return put([el('h1',{text:F.title})].concat(F.intro.map(function(t){ return el('p',{class:'lead',text:t}); }),[el('p',{class:'sign',text:F.sign}),fs]));
+    }
+    var s=list[n-1], last=n===list.length, f=el('form',{noValidate:true,autocomplete:'on'}), nav=el('div',{class:'nav'});
+    var back=el('button',{type:'button',class:'txt',text:'Back'}), next=el('button',{type:'submit',class:'btn',text:last?'Send it':'Next'});
+    back.addEventListener('click',function(){ if(!busy) go(n-1,false); });
+    nav.append(back,next); f.append(el('h1',{text:s.title})); if(s.help) f.append(el('p',{class:'help',text:s.help}));
+    s.items.forEach(function(q){ f.append(question(q)); });
+    var bar=el('div',{class:'bar',role:'progressbar','aria-label':'Progress','aria-valuemin':0,'aria-valuemax':list.length,'aria-valuenow':n}), fill=el('i');
+    fill.style.width=(n/list.length*100)+'%'; bar.append(fill); f.append(nav,bar);
+    f.addEventListener('submit',function(e){ e.preventDefault(); if(busy||!check(s)) return; last?send(f,next):go(n+1,true); });
+    put([f]);
+  }
+  async function send(f,btn){
+    // answers changed after an earlier page was filled in are checked again here, page by page
+    var list=steps(); for(var k=0;k<list.length;k++) if(!list[k].items.every(function(q){ return !q.req||has(q); })){ go(k+1,true); check(list[k]); return; }
+    busy=true; btn.disabled=true; btn.textContent='Sending'; var old=f.querySelector('.fail'); if(old) old.remove();
+    var r=await post('send',{code:code,ref:D.ref,path:D.path,answers:D.answers,other:D.other}); busy=false;
+    if(r.status===200&&r.j.ok) return done();
+    btn.disabled=false; btn.textContent='Try again';
+    var why=r.status===429?'Too many tries from here. Give it a minute.':
+            r.status===0?"Couldn't reach the server. Your answers are saved on this page, so check your connection and try again.":
+            "That didn't go through. Your answers are saved on this page, so try again in a minute.";
+    var p=el('div',{class:'fail',role:'alert'},el('p',{text:why})), c=el('button',{type:'button',class:'txt',text:'Copy my answers'});
+    c.addEventListener('click',async function(){ try{ await navigator.clipboard.writeText(plain()); c.textContent='Copied. Send them to me instead.'; }
+      catch(e){ var t=el('textarea',{readOnly:true}); t.value=plain(); c.replaceWith(t); t.select(); } });
+    p.append(c); f.append(p); p.scrollIntoView({block:'nearest'});
+  }
+  function plain(){ var out=[]; steps().forEach(function(s){ s.items.forEach(function(q){ var a=D.answers[q.id], o=D.other[q.id];
+      if(q.type==='rate') q.rows.forEach(function(r){ out.push(r+': '+((a||{})[r]||'')); });
+      else { a=(Array.isArray(a)?a:[a]).concat(o?[o]:[]).filter(Boolean).join(', '); if(a) out.push(q.q+'\n'+a); } }); });
+    return 'ReframeX, '+D.path+', '+D.ref+'\n\n'+out.join('\n\n'); }
+  function done(){
+    var me={}, path=D.path; F.steps.forEach(function(s){ s.items.forEach(function(q){ if(q.me) me[q.id]=D.answers[q.id]; }); });
+    store(ME,me); store(KEY,null); D=blank();
+    var b=el('button',{type:'button',class:'btn',text:'Send another'}); b.addEventListener('click',function(){ go(0,false); });
+    var h=el('h1',{id:'done',text:F.done.title,tabIndex:-1}); h.style.outline='none';
+    put([h,el('p',{class:'lead',text:F.done.text[path]}),el('p',{class:'sign',text:F.done.sign}),el('div',{class:'nav'},b)]);
+    scrollTo(0,0); h.focus({preventScroll:true});
+  }
+
+  /* ── opening it: the code sits after the # in the link, so it is never in a server's log ── */
+  function ask(msg){
+    var f=el('form',{noValidate:true}), w=el('div',{class:'q'}), i=el('input',{class:'t',id:'code',type:'text',autocapitalize:'characters',spellcheck:false,autocomplete:'off'});
+    w.append(el('label',{text:'Code','for':'code'}),i); f.append(el('h1',{text:'Got a code?'}),el('p',{class:'lead',text:msg}),w,
+      el('div',{class:'nav'},el('button',{type:'submit',class:'btn',text:'Open'})));
+    f.addEventListener('submit',function(e){ e.preventDefault(); if(i.value.trim()) open(i.value); }); put([f]);
+  }
+  async function open(c){
+    code=c.toUpperCase().replace(/[^0-9A-Z]/g,'');
+    put([el('p',{text:'Opening…'})]);
+    var r=await post('open',{code:code});
+    if(r.status===200&&r.j.form){ F=r.j.form; D=draft();
+      if(!F.path.opts.some(function(o){ return o.v===D.path; })){ D.path=''; D.step=0; }
+      try{ history.replaceState({s:D.step},'','#'+code); }catch(e){} return show(); }
+    if(r.status===403) return ask("That link or code isn't right. Check the message Jon Simo sent you.");
+    var b=el('button',{type:'button',class:'btn',text:'Try again'}); b.addEventListener('click',function(){ open(code); });
+    put([el('h1',{text:"Couldn't open the form"}),el('p',{class:'lead',text:r.status===429?'Too many tries from here. Give it a minute.':
+      r.status===0?'Check your connection.':'Try again in a few minutes.'}),el('div',{class:'nav'},b)]);
+  }
+  addEventListener('hashchange',function(){ var c=location.hash.slice(1); if(c&&c.toUpperCase().replace(/[^0-9A-Z]/g,'')!==code&&!busy) open(c); });
+  var c=location.hash.slice(1); if(c) open(c); else ask('This page is for ReframeX testers. Use the link Jon Simo sent you, or paste the code from it.');
+})();
+
+/* ── THE BACKGROUND: the same floor as index.html, copied unchanged (the page's CSP allows no script files). Change it there first. ── */
+(function(){
+  var BG={ horizon:.55, cellSeconds:5,   /* Jon 00:23 'too slow' (was 9; 2.6 was 'much too fast') */ linePx:1.5, base:9/255,   /* Jon 02:07: more contrast, less muddy blacks (was 12) */
+           amber:[1,166/255,12/255], alphaMax:.92, depthFall:.32 /* Jon 02:32: fog starts sooner (was .15) */, sideFall:1.15,   /* .86 in his file; a touch hotter for contrast (Jon 22:51) */
+           glow:{x:.504, y:.9235, sx:.504, sy:.166, rgb:[7.1/255,5.65/255,3.55/255]},   /* Jon 22:51: calmer lift near the bottom: half his file's +14/11/7 */
+           grain:1.6/255 /* per CSS pixel x device pixel ratio; Jon 00:23 'way too heavy' (was 3.6, his file's level) */, S:.3, minLinePx:1.25 /* device px */, glowAmt:.2, glowWidth:3.2 /* x the line's width */, hot:.35 };
+  var cv=document.getElementById('bg');
+  var still=matchMedia('(prefers-reduced-motion: reduce)');
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  function size(){ dpr=Math.min(window.devicePixelRatio||1,2);
+    var w=Math.round(innerWidth*dpr), h=Math.round(innerHeight*dpr);
+    if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; return true; } return false; }
+
+  var FS=[
+   'precision highp float;',
+   'uniform vec2 R; uniform float OFF, DPR, FRONT, HF;',
+   'uniform float HZF, LPX, BASE, AMAX, DFALL, SFALL, GRAIN, S, MINW, GLOW, GSIG, HOT;',
+   'uniform vec3 AMB, GRGB; uniform vec4 G;',
+   'float I(float x,float wl){ float k=floor(x/S+.5); return k*wl+clamp(x-k*S,-.5*wl,.5*wl)+.5*wl; }',
+   'float cover(float c,float fp,float wl){ return clamp((I(c+.5*fp,wl)-I(c-.5*fp,wl))/fp,0.,1.); }',
+   'float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }',
+   'void main(){',
+   '  vec2 px=vec2(gl_FragCoord.x, R.y-gl_FragCoord.y);',            // top-left origin, device pixels
+   '  float HZ=HZF*R.y, D=R.y-HZ, F=D*420./405., VP=.5*R.x;',
+   '  vec3 col=vec3(BASE);',
+   '  vec2 g=(px-vec2(G.x*R.x,G.y*R.y))/vec2(G.z*R.x,G.w*R.y);',
+   '  col+=GRGB*exp(-dot(g,g));',
+   '  float dy=px.y-HZ;',
+   '  if(dy>.5){',
+   '    float Z=F/dy, wl=LPX*DPR/D, T=dy/D;',
+   // the build-in (Jon 02:48): FRONT is a screen row moving from the horizon to the bottom. A horizontal line shows once
+   // the front has passed its own row (so each pops in whole, back to front); the vertical lines grow down with it.
+   '    float kz=floor((Z+OFF)/S+.5), zl=max(kz*S-OFF,1e-3), yl=HZ+F/zl;',
+   '    float Tl=(yl-HZ)/D;',
+   '    float showH=smoothstep(0.,.35,HF*1.35-Tl), showV=clamp((FRONT-px.y)/(70.*DPR),0.,1.);',
+   // Anti-shimmer (Jon 23:26 "aliasing flickering effect as it moves"): a tent filter (8 sub-pixel samples) instead of
+   // a 1-pixel box; lines never drawn thinner than MINW device pixels (wider but fainter, same light); and lines fade
+   // out where they pack closer than 2-6 pixels near the horizon. Measured on a 60 fps sequence at the real speed:
+   // pixel "pops" cut 5x (mid floor) to 20x (far floor); the still frame's light is unchanged.
+   '    float ch=0., cv=0.;',
+   '    for(int i=0;i<8;i++){ float o=(float(i)-3.5)*.125;',
+   '      float Zs=F/max(dy+o,1e-3), wh=max(wl,MINW*Zs*Zs/F);',
+   '      ch+=cover(Zs+OFF, Zs*Zs/F, wh)*(wl/wh);',
+   '      float wv=max(wl,MINW*Z/F);',
+   '      cv+=cover((px.x+o-VP)*Z/F, Z/F, wv)*(wl/wv); }',
+   '    ch*=.125*smoothstep(2.,6.,F*S/(Z*Z)); cv*=.125*smoothstep(2.,6.,F*S/Z);',
+   '    ch*=showH; cv*=showV;',
+   '    float c=clamp(cv+ch-cv*ch,0.,1.);',
+   '    float u=(px.x-VP)/(VP*SFALL);',
+   '    float a=AMAX*(1.-exp(-T/DFALL))*exp(-u*u);',
+   // Glow (Jon 02:07 "not really seeing any glow"): a soft gaussian halo around each line, from the exact on-screen
+   // distance to the nearest line, sized to the line's own width at that depth, so it is wide up close and fades
+   // with the same depth and side fall-off as the lines. Smooth by construction: adds no shimmer.
+   '    float lh=F*S/(Z*Z), lv=F*S/Z;',                                  // line spacing on screen, px
+   '    float fh=fract((Z+OFF)/S+.5)-.5, fv=fract((px.x-VP)*Z/F/S+.5)-.5;',
+   '    float dh=abs(fh)*lh, dv=abs(fv)*lv;',                             // px to the nearest horizontal / vertical line
+   '    float sh=GSIG*max(wl*F/(Z*Z),.6*DPR), sv=GSIG*max(wl*F/Z,.6*DPR);',
+   // Neon bloom (Jon 02:32 "more of a bloom so the lines look more neon and hot"): two halos, a tight bright one
+   // (1.6x the line width) and a wide soft one (5x), plus a white-hot core on the line itself. Only on the nearer floor
+   // and where lines are well apart, so the distance still fades to black (Jon 02:17).
+   '    float sh2=sh*.5, sv2=sv*.5, sh3=sh*1.6, sv3=sv*1.6;',
+   '    float cut=smoothstep(8.,24.,lh), cutv=smoothstep(8.,24.,lv);',
+   '    float bt=max(exp(-dh*dh/(sh2*sh2))*cut*showH, exp(-dv*dv/(sv2*sv2))*cutv*showV);',
+   '    float bw=max(exp(-dh*dh/(sh3*sh3))*cut*showH, exp(-dv*dv/(sv3*sv3))*cutv*showV);',
+   '    float near=smoothstep(.22,.8,T);',
+   '    col+=AMB*a*near*(GLOW*1.6*bt+GLOW*.75*bw);',
+   '    col=mix(col,AMB,a*c);',
+   '    col+=vec3(1.,.86,.62)*HOT*a*near*c*c;',                        // white-hot core where the line is solid
+   '  }',
+   '  float n=(h12(px)+h12(px+71.3)+h12(px+143.9)-1.5)*2.;',               // ~N(0,1), zero mean
+   '  col+=n*GRAIN*DPR;',
+   '  gl_FragColor=vec4(col,1.);',
+   '}'].join('\n');
+  var VS='attribute vec2 p; void main(){ gl_Position=vec4(p,0.,1.); }';
+
+  var gl=null; try{ gl=cv.getContext('webgl',{antialias:false,alpha:false,preserveDrawingBuffer:false}); }catch(e){}
+  if(gl){
+    function sh(t,s){ var o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o);
+      return gl.getShaderParameter(o,gl.COMPILE_STATUS)?o:null; }
+    var vs=sh(gl.VERTEX_SHADER,VS), fs=sh(gl.FRAGMENT_SHADER,FS), pr=gl.createProgram();
+    if(vs&&fs){ gl.attachShader(pr,vs); gl.attachShader(pr,fs); gl.linkProgram(pr); }
+    if(!vs||!fs||!gl.getProgramParameter(pr,gl.LINK_STATUS)) gl=null;
+  }
+  if(gl){
+    gl.useProgram(pr);
+    var buf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    var loc=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    var U=function(n){ return gl.getUniformLocation(pr,n); };
+    gl.uniform1f(U('HZF'),BG.horizon); gl.uniform1f(U('LPX'),BG.linePx); gl.uniform1f(U('BASE'),BG.base);
+    gl.uniform1f(U('AMAX'),BG.alphaMax); gl.uniform1f(U('DFALL'),BG.depthFall); gl.uniform1f(U('SFALL'),BG.sideFall);
+    gl.uniform1f(U('GRAIN'),BG.grain); gl.uniform1f(U('S'),BG.S); gl.uniform1f(U('MINW'),BG.minLinePx); gl.uniform1f(U('GLOW'),BG.glowAmt); gl.uniform1f(U('GSIG'),BG.glowWidth); gl.uniform1f(U('HOT'),BG.hot);
+    gl.uniform3fv(U('AMB'),BG.amber); gl.uniform3fv(U('GRGB'),BG.glow.rgb);
+    gl.uniform4f(U('G'),BG.glow.x,BG.glow.y,BG.glow.sx,BG.glow.sy);
+    var uR=U('R'), uOFF=U('OFF'), uDPR=U('DPR'), uFRONT=U('FRONT'), uHF=U('HF'), t0=performance.now(), raf=0;
+    function front(now){                                   // device-pixel row the grid has built down to
+      if(still.matches) return 1e6;
+      var g=window.__rfxGrid;
+      if(g===undefined) return now>10000?1e6:-1;           // no entrance (script trouble): show it after 10 s
+      if(now<g) return -1; var k=Math.min((now-g)/650,1); if(k>=1) return 1e6; k=1-Math.pow(1-k,3);   // shoot out, ease in
+      // the vertical lines draw down from the horizon toward you, with a soft 70 px head
+      var HZp=BG.horizon*cv.height; return HZp+(cv.height-HZp+70*dpr)*k;
+    }
+    /* the arrival (Jon 03:58 "I wanna feel the lines coming in"): the floor rushes toward you, 12 cells in 2 s,
+       fastest at the start and easing to nothing, so it hands over seamlessly to the slow drift (whole cells: no jump) */
+    function rush(now){ var g=window.__rfxGrid; if(g===undefined||now<g) return 0;
+      var k=Math.min((now-g)/2000,1); return 12*(1-Math.pow(1-k,3)); }
+    function hfade(now){                                   // 0..1: the horizontal lines fade in, back to front
+      if(still.matches) return 2; var g=window.__rfxGrid;
+      if(g===undefined) return now>10000?2:0;
+      var k=Math.min(Math.max((now-g-150)/900,0),1); return k>=1?2:1-Math.pow(1-k,2);
+    }
+    function draw(now){
+      size(); gl.viewport(0,0,cv.width,cv.height);
+      gl.uniform2f(uR,cv.width,cv.height); gl.uniform1f(uDPR,dpr);
+      var off=still.matches?0:BG.S*((((now-t0)/1000/BG.cellSeconds)+rush(now))%1);
+      gl.uniform1f(uOFF,off); gl.uniform1f(uFRONT,front(now)); gl.uniform1f(uHF,hfade(now)); gl.drawArrays(gl.TRIANGLES,0,3);
+      raf=still.matches?0:requestAnimationFrame(draw);
+    }
+    addEventListener('resize',function(){ if(!raf) draw(performance.now()); });
+    still.addEventListener('change',function(){ if(!raf) raf=requestAnimationFrame(draw); });
+    draw(performance.now());
+  } else {
+    /* No WebGL: the same maths once, still, on a 2D canvas at CSS resolution. A canvas that was asked for WebGL can't
+       give a 2D context, so the fallback draws on a fresh copy of it. */
+    var fresh=cv.cloneNode(false); cv.parentNode.replaceChild(fresh,cv); cv=fresh;
+    function draw2d(){
+      dpr=1; var w=cv.width=innerWidth, h=cv.height=innerHeight, cx=cv.getContext('2d'), im=cx.createImageData(w,h), d=im.data;
+      var HZ=BG.horizon*h, D=h-HZ, F=D*420/405, VP=w/2, wl=BG.linePx/D, S=BG.S;
+      function I(x){ var k=Math.floor(x/S+.5); return k*wl+Math.min(Math.max(x-k*S,-wl/2),wl/2)+wl/2; }
+      function cover(c,fp){ return Math.min(Math.max((I(c+fp/2)-I(c-fp/2))/fp,0),1); }
+      var gx=BG.glow.x*w, gy=BG.glow.y*h, sx=BG.glow.sx*w, sy=BG.glow.sy*h;
+      for(var y=0;y<h;y++){ var py=y+.5, dy=py-HZ, Z=F/Math.max(dy,1e-3), T=dy/D,
+          a=BG.alphaMax*(1-Math.exp(-T/BG.depthFall)),
+          ch=dy>.5?cover(Z,Z*Z/F):0, ey=(py-gy)/sy;
+        for(var x=0;x<w;x++){ var px=x+.5, ex=(px-gx)/sx, gl_=Math.exp(-ex*ex-ey*ey), i=(y*w+x)*4,
+            r=BG.base+BG.glow.rgb[0]*gl_, g=BG.base+BG.glow.rgb[1]*gl_, b=BG.base+BG.glow.rgb[2]*gl_;
+          if(dy>.5){ var uu=(px-VP)/(VP*BG.sideFall), cvv=cover((px-VP)*Z/F,Z/F), c=Math.min(cvv+ch-cvv*ch,1)*a*Math.exp(-uu*uu);
+            r+=(BG.amber[0]-r)*c; g+=(BG.amber[1]-g)*c; b+=(BG.amber[2]-b)*c; }
+          var n=(Math.random()+Math.random()+Math.random()-1.5)*2*BG.grain;
+          d[i]=(r+n)*255; d[i+1]=(g+n)*255; d[i+2]=(b+n)*255; d[i+3]=255; } }
+      cx.putImageData(im,0,0);
+    }
+    draw2d(); var tm=0; addEventListener('resize',function(){ clearTimeout(tm); tm=setTimeout(draw2d,150); });
+  }
+})();
+</script>
+</body>
+</html>
