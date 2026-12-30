@@ -79,7 +79,7 @@ test("feedback: only what is required is asked for; what is missing is named; an
   assert.deepEqual(fields(FORM, a({ name: "   " })), { missing: "name" });
   assert.deepEqual(fields(FORM, { ...A, answers: { name: "Ann" } }), { missing: "broke" });
   for (const x of [{ broke: "Maybe" }, { one: "nope" }, { rate: { r1: "constructor" } }, { rate: { r1: ["good", "bad"] } }, { rates: { r2: ["c"] } }, { many: "nope" },
-    { day: "5 Dec" }, { day: "2026-12-05T01" }, { day: 5 }, { at: "25" }]) assert.deepEqual(fields(FORM, a(x)), { bad: Object.keys(x)[0] }, JSON.stringify(x));
+    { day: "5 Dec" }, { day: "2026-12-05T01" }, { day: "20266-12-05" }, { day: "0026-12-05" }, { day: 5 }, { at: "25" }]) assert.deepEqual(fields(FORM, a(x)), { bad: Object.keys(x)[0] }, JSON.stringify(x));
   assert.deepEqual(fields(FORM, { ...a({ one: "x" }), other: { one: "both" } }), { bad: "one" });
   assert.deepEqual(fields(FORM, a({ rate: { r1: "good" } })).list.filter(([k]) => /\.[67]$/.test(k)), [["entry.6", "good"]]);   // one row alone is fine
   const some = fields(FORM, a({ rates: { r1: ["a", "b"], r2: [] }, day: "2026-12-05", at: "09:05" })).list.map((x) => x.join("="));
@@ -98,6 +98,7 @@ test("feedback: only the steps the answers lead through are checked and sent, wh
   assert.deepEqual(fields(FORM, { answers: { ...A.answers, go: "on" } }), { missing: "last" });
   assert.deepEqual(path(FORM.steps, {}), [0, 1, 2, 5, 6]);                                        // unanswered: nothing has opened yet
   assert.deepEqual(path(FORM.steps, { broke: "constructor" }), [0, 1, 2, 5, 6]);
+  assert.deepEqual(path(FORM.steps, {}, { broke: "sort of" }), [0, 1, 2, 3, 5, 6]);                // "Something else" goes on to the next section, as Google does
   assert.deepEqual(path([{ items: [] }, { next: 0, items: [] }], {}), [0, 1]);                   // a loop ends
   assert.deepEqual(path([{ next: -1, items: [] }, { items: [] }], undefined), [0]);
 });

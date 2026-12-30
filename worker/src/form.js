@@ -42,13 +42,13 @@ const tidy = (v, max) => (typeof v === "string"
 // through. Only what is on it is checked and sent. A step marked inline opens under the question that leads to it, so it is
 // passed over until that question is answered. site/form.html has the same function: change both.
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
-export function path(steps, answers) {
+export function path(steps, answers, other) {
   const seen = [];
   let n = 0;
   while (n >= 0 && n < steps.length && !seen.includes(n)) {
     seen.push(n);
     let go, asks = false;
-    for (const i of steps[n].items) if (i.to) { asks = true; const a = own(answers, i.id); go = (typeof a === "string" ? own(i.to, a) : undefined) ?? go; }
+    for (const i of steps[n].items) if (i.to) { asks = true; const a = own(answers, i.id); go = (typeof a === "string" ? own(i.to, a) : undefined) ?? (typeof own(other, i.id) === "string" ? steps[n].next ?? n + 1 : go); }   // "Something else" goes on to the next section
     if (go === undefined) { go = steps[n].next ?? n + 1; if (asks) while (steps[go]?.inline) go++; }
     n = go;
   }
@@ -60,7 +60,7 @@ const list = (a) => [...new Set(Array.isArray(a) ? a : a === undefined || a === 
 
 // The answers as Google Forms fields, checked against the form: [[field, value], …], or {missing: id} / {bad: id}.
 export function fields(form, body) {
-  const out = [], answers = body.answers, on = path(form.steps, answers);
+  const out = [], answers = body.answers, on = path(form.steps, answers, body.other);
   for (const i of on.flatMap((n) => form.steps[n].items)) {
     if (i.type === "note") continue;
     const a = own(answers, i.id), entry = form.to.entries[i.id].map((n) => "entry." + n), start = out.length;
@@ -69,7 +69,7 @@ export function fields(form, body) {
       if (t) out.push([entry[0], t]);
     } else if (i.type === "date" || i.type === "time") {
       if (a !== undefined && a !== "") {
-        const m = (i.type === "date" ? /^(\d{4})-(\d\d)-(\d\d)$/ : /^(\d\d):(\d\d)$/).exec(a);
+        const m = (i.type === "date" ? /^((?:19|20)\d\d)-(\d\d)-(\d\d)$/ : /^(\d\d):(\d\d)$/).exec(a);
         if (!m) return { bad: i.id };
         (i.type === "date" ? ["_year", "_month", "_day"] : ["_hour", "_minute"]).forEach((k, n) => out.push([entry[0] + k, String(Number(m[n + 1]))]));
       }
